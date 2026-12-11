@@ -24,6 +24,8 @@ jobs:
           sh scripts/check-package-manifests.sh
           sh scripts/check-labwc-config.sh
           sh scripts/check-greetd-config.sh
+          sh -n scripts/veyra-session
+          sh scripts/test-veyra-session.sh
 
       - name: Install stable Rust
         run: |
