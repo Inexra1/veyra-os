@@ -21,7 +21,7 @@ This roadmap describes intended work, not completed features. Items are complete
 
 - [x] Draft base and recommended Debian package manifests
 - [ ] Verify package availability and dependencies on the selected Debian release
-- [ ] Add a minimal labwc session configuration
+- [x] Add an initial labwc configuration (keyboard shortcuts, menu and session environment)
 - [ ] Verify greetd session startup and shutdown
 - [ ] Test Mako, Foot and PCManFM integration
 - [ ] Record idle RAM and boot measurements
