@@ -1,0 +1,36 @@
+<?xml version="1.0"?>
+<labwc_config>
+  <theme>
+    <cornerRadius>6</cornerRadius>
+    <font place="ActiveWindow" name="sans" size="10"/>
+    <font place="InactiveWindow" name="sans" size="10"/>
+    <font place="MenuItem" name="sans" size="10"/>
+  </theme>
+
+  <keyboard>
+    <default/>
+
+    <!-- Veyra shortcuts -->
+    <keybind key="W-Return">
+      <action name="Execute" command="foot"/>
+    </keybind>
+    <keybind key="W-e">
+      <action name="Execute" command="pcmanfm"/>
+    </keybind>
+    <keybind key="W-r">
+      <action name="Reconfigure"/>
+    </keybind>
+    <keybind key="W-F1">
+      <action name="ShowMenu" menu="root-menu"/>
+    </keybind>
+  </keyboard>
+
+  <mouse>
+    <default/>
+    <context name="Root">
+      <mousebind button="Right" action="Press">
+        <action name="ShowMenu" menu="root-menu"/>
+      </mousebind>
+    </context>
+  </mouse>
+</labwc_config>
