@@ -14,12 +14,13 @@ This roadmap describes intended work, not completed features. Items are complete
 
 - [x] Add formatting, lint, test and build workflow
 - [x] Add basic tests for diagnostic output formatting
-- [ ] Add automated checks for shell scripts
+- [x] Add automated checks for shell scripts
 - [ ] Define a release/versioning policy
 
 ## Milestone 2 — Wayland session prototype
 
-- [ ] Document a reproducible Debian package set
+- [x] Draft base and recommended Debian package manifests
+- [ ] Verify package availability and dependencies on the selected Debian release
 - [ ] Add a minimal labwc session configuration
 - [ ] Verify greetd session startup and shutdown
 - [ ] Test Mako, Foot and PCManFM integration
