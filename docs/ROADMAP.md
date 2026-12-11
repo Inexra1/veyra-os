@@ -1,0 +1,49 @@
+# Veyra OS roadmap
+
+This roadmap describes intended work, not completed features. Items are complete only after code, documentation and relevant tests are committed.
+
+## Milestone 0 — Repository foundation
+
+- [x] Establish the Rust workspace
+- [x] Add the first diagnostic command
+- [x] Document the initial architecture
+- [x] Add a beginner development guide
+- [ ] Confirm CI passes on GitHub Actions
+
+## Milestone 1 — Core development quality
+
+- [x] Add formatting, lint, test and build workflow
+- [x] Add basic tests for diagnostic output formatting
+- [ ] Add automated checks for shell scripts
+- [ ] Define a release/versioning policy
+
+## Milestone 2 — Wayland session prototype
+
+- [ ] Document a reproducible Debian package set
+- [ ] Add a minimal labwc session configuration
+- [ ] Verify greetd session startup and shutdown
+- [ ] Test Mako, Foot and PCManFM integration
+- [ ] Record idle RAM and boot measurements
+
+## Milestone 3 — Veyra desktop applications
+
+- [ ] Prototype a small Rust panel
+- [ ] Build an application launcher
+- [ ] Build a settings application
+- [ ] Add a lightweight system monitor
+- [ ] Evaluate GTK4/Relm4 dependency and memory costs
+
+## Milestone 4 — Packaging and images
+
+- [ ] Package Veyra applications as Debian packages
+- [ ] Create reproducible live-image build scripts
+- [ ] Test the image in a virtual machine
+- [ ] Test on supported physical hardware
+- [ ] Publish checksums and installation documentation
+
+## Quality gates
+
+- No feature is described as working until it has been built and tested.
+- No disk installation or partitioning is automated without a separate safety review.
+- Memory goals are measured, not assumed.
+- Upstream Debian security updates remain the foundation.
