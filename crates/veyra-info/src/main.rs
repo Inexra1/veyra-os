@@ -59,7 +59,10 @@ fn main() {
     println!("Architecture: {}", std::env::consts::ARCH);
     println!("Operating system: {}", std::env::consts::OS);
 
-    match (read_meminfo_kib("MemTotal"), read_meminfo_kib("MemAvailable")) {
+    match (
+        read_meminfo_kib("MemTotal"),
+        read_meminfo_kib("MemAvailable"),
+    ) {
         (Some(total), Some(available)) => {
             println!("Memory total: {} MiB", total / 1024);
             println!("Memory available: {} MiB", available / 1024);
