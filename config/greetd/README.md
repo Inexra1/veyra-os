@@ -7,7 +7,7 @@ Veyra provides two greetd templates:
 
 ## Automatic login
 
-The automatic-login template uses greetd's `initial_session` to start labwc as the standard user named `veyra`. The installer must replace that placeholder with the actual non-root account created during setup. It must never use `root`.
+The automatic-login template uses greetd's `initial_session` to start the Veyra session wrapper as the standard user named `veyra`. The installer must replace that placeholder with the actual non-root account created during setup. It must never use `root`.
 
 greetd starts the initial session once after boot. If that session ends, greetd falls back to the normal agreety login screen. This preserves a way to sign in after logging out rather than repeatedly restarting the desktop.
 
