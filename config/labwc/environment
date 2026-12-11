@@ -1,0 +1,5 @@
+# Veyra labwc session environment.
+# Set XKB_DEFAULT_LAYOUT here only when a fixed keyboard layout is desired.
+# Example: XKB_DEFAULT_LAYOUT=us
+
+XCURSOR_SIZE=24
