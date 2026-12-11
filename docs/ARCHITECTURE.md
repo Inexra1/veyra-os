@@ -1,0 +1,41 @@
+# Veyra OS architecture
+
+## Design principles
+
+1. Prefer proven Debian components over reimplementing core infrastructure.
+2. Write Veyra-specific desktop applications and utilities in Rust.
+3. Keep background services few and purposeful.
+4. Measure memory, startup time and responsiveness on low-end hardware.
+5. Do not trade security or reliability for a smaller idle-memory number.
+
+## Platform
+
+- Debian minimal provides packages, libraries, firmware and security updates.
+- The Linux kernel manages hardware, memory, processes and filesystems.
+- systemd manages startup and system services.
+- Wayland is the display protocol.
+- labwc is the initial Wayland compositor.
+- greetd provides the login/session handoff.
+- GTK4 with Relm4 is the preferred toolkit for suitable Rust graphical applications.
+
+## Initial desktop utilities
+
+- Foot: terminal emulator
+- PCManFM: file manager
+- Mako: notification daemon
+- labwc: window compositor
+
+These are initial upstream choices. Veyra may replace or configure them as the project matures.
+
+## Memory policy
+
+The long-term design target is an idle desktop below 1 GiB RAM. This must be validated with a defined test procedure, including the machine, kernel, services, display resolution and measurement method. Report both used memory and available memory; Linux uses otherwise-free RAM for cache.
+
+## Not in scope for the first milestone
+
+- A custom Linux kernel
+- A custom package manager
+- A custom init system
+- A complete custom file manager
+- An installer that repartitions disks automatically
+- Claims of production readiness
