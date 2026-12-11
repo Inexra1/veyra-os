@@ -22,6 +22,7 @@ jobs:
         run: |
           for script in scripts/*.sh; do sh -n "$script"; done
           sh scripts/check-package-manifests.sh
+          sh scripts/check-labwc-config.sh
 
       - name: Install stable Rust
         run: |
