@@ -20,7 +20,7 @@ def check_common(config, name):
     default = config.get("default_session", {})
     if terminal.get("vt") != "next":
         raise SystemExit(f"{name}: expected reviewed 'next' VT setting")
-    if default.get("command") != "agreety --cmd labwc":
+    if default.get("command") != "agreety --cmd /usr/bin/veyra-session":
         raise SystemExit(f"{name}: expected agreety fallback launching labwc")
     if default.get("user") != "_greetd":
         raise SystemExit(f"{name}: expected Debian _greetd greeter account")
@@ -33,7 +33,7 @@ if "initial_session" in normal:
 automatic = load("config.toml.autologin.example")
 check_common(automatic, "automatic-login template")
 initial = automatic.get("initial_session", {})
-if initial.get("command") != "labwc":
+if initial.get("command") != "/usr/bin/veyra-session":
     raise SystemExit("automatic-login template must start labwc")
 if initial.get("user") != "veyra":
     raise SystemExit("automatic-login template must use the documented username placeholder")
