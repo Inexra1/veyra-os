@@ -9,6 +9,19 @@ fn read_os_release() -> Option<String> {
         .map(|value| value.trim_matches('"').to_string())
 }
 
+fn read_kernel_release() -> Option<String> {
+    fs::read_to_string("/proc/sys/kernel/osrelease")
+        .ok()
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty())
+}
+
+fn read_session_value(name: &str) -> Option<String> {
+    std::env::var(name)
+        .ok()
+        .filter(|value| !value.trim().is_empty())
+}
+
 fn read_meminfo_kib(field: &str) -> Option<u64> {
     let contents = fs::read_to_string("/proc/meminfo").ok()?;
 
@@ -47,6 +60,13 @@ fn format_uptime(total_seconds: u64) -> String {
     }
 }
 
+fn print_session_value(label: &str, variable: &str) {
+    match read_session_value(variable) {
+        Some(value) => println!("{label}: {value}"),
+        None => println!("{label}: unavailable"),
+    }
+}
+
 fn main() {
     println!("Veyra OS — development build");
     println!("--------------------------------");
@@ -56,8 +76,15 @@ fn main() {
         None => println!("Base operating system: unavailable"),
     }
 
+    match read_kernel_release() {
+        Some(version) => println!("Kernel release: {version}"),
+        None => println!("Kernel release: unavailable"),
+    }
+
     println!("Architecture: {}", std::env::consts::ARCH);
     println!("Operating system: {}", std::env::consts::OS);
+    print_session_value("Session type", "XDG_SESSION_TYPE");
+    print_session_value("Desktop session", "XDG_CURRENT_DESKTOP");
 
     match (
         read_meminfo_kib("MemTotal"),
