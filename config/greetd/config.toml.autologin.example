@@ -1,0 +1,15 @@
+# Optional Veyra greetd configuration for a single-seat personal system.
+# This skips the desktop login prompt by starting the named standard user session.
+# The installer MUST replace "veyra" with the actual non-root account it creates.
+# Keep the default_session below as a fallback for logout/session failure.
+
+[terminal]
+vt = "next"
+
+[default_session]
+command = "agreety --cmd labwc"
+user = "_greetd"
+
+[initial_session]
+command = "labwc"
+user = "veyra"
