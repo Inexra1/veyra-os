@@ -1,0 +1,10 @@
+# Initial desktop package selection for Veyra.
+# This is a reviewable package list, not an installation script.
+# Validate package availability against the selected Debian stable release.
+
+labwc
+greetd
+foot
+pcmanfm
+mako
+dbus-user-session
