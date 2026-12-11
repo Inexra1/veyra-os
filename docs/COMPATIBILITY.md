@@ -70,17 +70,21 @@ Windows compatibility must not run as a permanent background service.
 - When a user opens a Windows executable, the Veyra compatibility manager checks the file and asks for confirmation when appropriate, then starts only the required Wine environment.
 - Use a separate, managed Wine prefix per application or application group when practical, so dependencies and settings do not conflict.
 - Bottles is an optional graphical configuration tool. It does not need to remain open for an application launched by the compatibility manager.
-- Track child processes and wait until the application and its helper processes have exited before cleaning up.
-- Stop Wine's per-prefix wineserver only after confirming that no other application is using that prefix. Never terminate shared Wine processes while another Windows application is still running.
-- If no Windows applications remain, shut down the now-unused Wine environment and release its resources.
-- During system shutdown, allow applications to close gracefully; the normal Linux shutdown process will stop remaining user processes. Do not promise that unsaved Windows-app work can be preserved after forced power-off.
+- Keep Wine available for the entire desktop session once it has been started; closing one Windows application must not automatically stop Wine or its wineserver.
+- Allow the user to launch additional Windows applications during the same session without repeatedly restarting the compatibility environment.
+- Bottles is an optional graphical manager. It should not launch at boot or login; the user can open it when they want to manage Wine environments.
+- Do not install an always-running Wine or Bottles service. Start compatibility processes only when the user launches a Windows application or explicitly opens Bottles.
+- On normal shutdown or restart, let the session's Wine applications close gracefully and ensure remaining Wine processes are stopped as part of system shutdown. Do not promise that unsaved work can be preserved after forced power-off.
+- After the next boot, Wine and Bottles must again be inactive until the user requests them.
 
-This behavior is called **On-Demand Windows Compatibility**. Its goal is zero Wine/Bottles background activity when no Windows applications are open, not zero disk usage: installed compatibility components and prefixes still occupy storage.
+This behavior is called **Session-Lifetime Windows Compatibility**: Wine may remain active after individual applications close, but it must not start automatically at boot and must not remain running after the system has shut down.
 
-### Acceptance tests for on-demand behavior
+### Acceptance tests for session-lifetime behavior
 
-1. Boot and log in without opening a Windows application; verify no Wine process or wineserver is running.
-2. Launch a supported test application; verify only its required compatibility environment starts.
-3. Close it; verify helper processes exit and the unused wineserver is stopped safely.
-4. Run two Windows applications sharing a prefix; closing one must not stop the other.
-5. Reboot and verify compatibility components do not auto-start.
+1. Boot and log in without opening Bottles or a Windows application; verify no Wine process or wineserver is running.
+2. Launch a supported Windows application; verify its Wine environment starts.
+3. Close that application; verify Wine is not automatically terminated during the session.
+4. Launch another Windows application in the same session; verify it can use the already-running compatibility environment where appropriate.
+5. Open and close Bottles manually; verify it does not auto-start at login.
+6. Shut down or restart; verify all Wine processes are stopped.
+7. Boot again; verify Wine and Bottles remain inactive until requested.
