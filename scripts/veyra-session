@@ -1,0 +1,23 @@
+#!/bin/sh
+# Start the Veyra Wayland desktop with a predictable session identity.
+# Install this file as executable /usr/bin/veyra-session.
+
+set -eu
+
+if [ "$(id -u)" -eq 0 ]; then
+    echo "veyra-session: refusing to start the desktop as root." >&2
+    exit 1
+fi
+
+if ! command -v labwc >/dev/null 2>&1; then
+    echo "veyra-session: labwc is not installed or not in PATH." >&2
+    exit 127
+fi
+
+# Identify this as the Veyra Wayland session for desktop applications.
+# Preserve the session bus and other variables supplied by PAM/systemd.
+export XDG_SESSION_TYPE=wayland
+export XDG_SESSION_DESKTOP=veyra
+export XDG_CURRENT_DESKTOP=Veyra
+
+exec labwc "$@"
