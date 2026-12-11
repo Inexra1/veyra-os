@@ -1,0 +1,10 @@
+# Example Veyra greetd configuration for a single-seat system.
+# Review the target machine's virtual-terminal and getty configuration first.
+# Do not enable greetd automatically until the full login/logout path is tested.
+
+[terminal]
+vt = "next"
+
+[default_session]
+command = "agreety --cmd labwc"
+user = "_greetd"
