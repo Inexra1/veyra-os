@@ -15,7 +15,7 @@ For a single-user personal installation, the planned Veyra installer should pres
 
 ## Normal login
 
-After a successful agreety login, the greeter starts labwc directly. This keeps the initial login path small and avoids adding a separate greeter package.
+After a successful agreety login, the greeter starts `/usr/bin/veyra-session`, which launches labwc with Veyra's session identity. This keeps the initial login path small and avoids adding a separate greeter package.
 
 ## Important
 
