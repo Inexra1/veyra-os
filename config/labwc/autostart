@@ -1,0 +1,7 @@
+#!/bin/sh
+# Veyra labwc session startup.
+# Keep this list short; avoid launching unnecessary background processes.
+
+if command -v mako >/dev/null 2>&1; then
+    mako &
+fi
