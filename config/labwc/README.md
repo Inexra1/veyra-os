@@ -1,6 +1,6 @@
 # labwc configuration
 
-This directory contains the first Veyra session configuration for the labwc Wayland compositor.
+This directory contains the first Veyra session configuration for the labwc Wayland compositor. greetd starts labwc through `scripts/veyra-session`, which sets Veyra's XDG session identity before handing control to labwc.
 
 ## Files
 
