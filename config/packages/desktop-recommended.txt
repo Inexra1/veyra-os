@@ -1,0 +1,27 @@
+# Recommended daily-use packages for Veyra on Debian 13 (trixie).
+# Review this list against the target hardware and selected Debian point release.
+# This is a package manifest, not an installer script.
+
+# Network connectivity
+network-manager
+
+# Audio
+pipewire
+pipewire-pulse
+wireplumber
+pavucontrol
+
+# Privilege prompts for desktop actions
+polkitd
+mate-polkit
+
+# Laptop power, screen locking and idle handling
+upower
+brightnessctl
+swayidle
+swaylock
+
+# Basic font coverage and user directories
+fonts-dejavu-core
+fonts-noto-core
+xdg-user-dirs
