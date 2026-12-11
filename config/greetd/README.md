@@ -11,7 +11,7 @@ The automatic-login template uses greetd's `initial_session` to start labwc as t
 
 greetd starts the initial session once after boot. If that session ends, greetd falls back to the normal agreety login screen. This preserves a way to sign in after logging out rather than repeatedly restarting the desktop.
 
-Automatic login is intended as an explicit installer choice, not a forced setting. It is convenient on a personal machine but anyone with physical access may reach the desktop and the user's files. Prefer password login on shared or portable devices that may be left unattended. Automatic login does not remove a disk-encryption unlock prompt; full-disk encryption may still ask for its passphrase during startup.
+For a single-user personal installation, the planned Veyra installer should preselect automatic login so the computer opens directly to the desktop, while still allowing the user to choose password login instead. On shared computers or devices that may be left unattended, choose password login. Automatic login is convenient, but anyone with physical access may reach the desktop and the user's files. Automatic login does not remove a disk-encryption unlock prompt; full-disk encryption may still ask for its passphrase during startup.
 
 ## Normal login
 
