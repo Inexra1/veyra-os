@@ -23,6 +23,7 @@ This roadmap describes intended work, not completed features. Items are complete
 - [ ] Verify package availability and dependencies on the selected Debian release
 - [x] Add an initial labwc configuration (keyboard shortcuts, menu and session environment)
 - [x] Draft password-based and optional automatic greetd login configurations
+- [x] Add a Veyra session startup wrapper and CI smoke test
 - [ ] Verify greetd session startup and shutdown
 - [ ] Test Mako, Foot and PCManFM integration
 - [ ] Record idle RAM and boot measurements
