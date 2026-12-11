@@ -60,3 +60,27 @@ Before calling application support complete, test on a clean Veyra installation:
 ## Design principle
 
 **Native Linux support first; Windows compatibility second.** This gives users the best performance and reliability while preserving an optional path for Windows-only software.
+
+
+## On-demand Windows compatibility
+
+Windows compatibility must not run as a permanent background service.
+
+- Keep Wine and Bottles optional components; do not start them during normal boot or desktop login.
+- When a user opens a Windows executable, the Veyra compatibility manager checks the file and asks for confirmation when appropriate, then starts only the required Wine environment.
+- Use a separate, managed Wine prefix per application or application group when practical, so dependencies and settings do not conflict.
+- Bottles is an optional graphical configuration tool. It does not need to remain open for an application launched by the compatibility manager.
+- Track child processes and wait until the application and its helper processes have exited before cleaning up.
+- Stop Wine's per-prefix wineserver only after confirming that no other application is using that prefix. Never terminate shared Wine processes while another Windows application is still running.
+- If no Windows applications remain, shut down the now-unused Wine environment and release its resources.
+- During system shutdown, allow applications to close gracefully; the normal Linux shutdown process will stop remaining user processes. Do not promise that unsaved Windows-app work can be preserved after forced power-off.
+
+This behavior is called **On-Demand Windows Compatibility**. Its goal is zero Wine/Bottles background activity when no Windows applications are open, not zero disk usage: installed compatibility components and prefixes still occupy storage.
+
+### Acceptance tests for on-demand behavior
+
+1. Boot and log in without opening a Windows application; verify no Wine process or wineserver is running.
+2. Launch a supported test application; verify only its required compatibility environment starts.
+3. Close it; verify helper processes exit and the unused wineserver is stopped safely.
+4. Run two Windows applications sharing a prefix; closing one must not stop the other.
+5. Reboot and verify compatibility components do not auto-start.
