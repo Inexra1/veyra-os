@@ -18,6 +18,11 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
+      - name: Check shell scripts and package manifests
+        run: |
+          for script in scripts/*.sh; do sh -n "$script"; done
+          sh scripts/check-package-manifests.sh
+
       - name: Install stable Rust
         run: |
           rustup toolchain install stable --profile minimal --component rustfmt --component clippy
