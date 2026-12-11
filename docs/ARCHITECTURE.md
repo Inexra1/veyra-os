@@ -16,6 +16,7 @@
 - Wayland is the display protocol.
 - labwc is the initial Wayland compositor.
 - greetd provides the login/session handoff.
+- `veyra-session` sets the Wayland/XDG desktop identity and then executes labwc; it preserves the user session bus supplied by the login stack.
 - GTK4 with Relm4 is the preferred toolkit for suitable Rust graphical applications.
 
 ## Initial desktop utilities
