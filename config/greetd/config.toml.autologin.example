@@ -7,7 +7,7 @@
 vt = "next"
 
 [default_session]
-command = "agreety --cmd labwc"
+command = "agreety --cmd /usr/bin/veyra-session"
 user = "_greetd"
 
 [initial_session]
