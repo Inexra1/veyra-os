@@ -31,13 +31,13 @@ This roadmap describes intended work, not completed features. Items are complete
 ## Milestone 3 — Veyra desktop applications
 
 - [ ] Prototype a small Rust panel
-- [ ] Build a graphical application launcher
+- [x] Build an initial GTK4 graphical application launcher window
 - [x] Add Rust launcher core with GLib/GIO C discovery and launch bridge
 - [ ] Build a settings application
 - [x] Create a dependency-light Rust settings model with motion presets and Reduce Motion override
 - [ ] Connect settings controls to real compositor and desktop behaviour
 - [ ] Add a lightweight system monitor
-- [ ] Evaluate GTK4/Relm4 dependency and memory costs
+- [ ] Evaluate GTK4/Relm4 dependency and memory costs on target hardware
 - [ ] Implement and test the Subtle motion defaults and optional visual effects
 
 ## Milestone 4 — Packaging and images
