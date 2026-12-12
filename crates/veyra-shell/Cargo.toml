@@ -21,6 +21,8 @@ path = "src/bin/veyra-dock.rs"
 [dependencies]
 gtk = { package = "gtk4", version = "0.9" }
 veyra-shell-core = { path = "../veyra-shell-core" }
+wayland-client = "0.31"
+wayland-protocols = { version = "0.32", features = ["client", "staging"] }
 
 [build-dependencies]
 cc = "1"
