@@ -30,7 +30,8 @@ This roadmap describes intended work, not completed features. Items are complete
 
 ## Milestone 3 — Veyra desktop applications
 
-- [ ] Prototype a small Rust panel
+- [ ] Implement the graphical top panel and dock windows
+- [x] Add panel sections and dock state/ordering model
 - [x] Build an initial GTK4 graphical application launcher window
 - [x] Add Rust launcher core with GLib/GIO C discovery and launch bridge
 - [ ] Build a settings application
