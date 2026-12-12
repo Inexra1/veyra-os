@@ -202,7 +202,9 @@ pub const EFFECT_INFO: &[EffectInfo] = &[
 
 #[cfg(test)]
 mod tests {
-    use super::{CornerRadius, EffectLevel, MotionProfile, MotionSettings, PerformanceCost, EFFECT_INFO};
+    use super::{
+        CornerRadius, EffectLevel, MotionProfile, MotionSettings, PerformanceCost, EFFECT_INFO,
+    };
 
     #[test]
     fn subtle_is_the_default_and_disables_decorative_motion() {
