@@ -4,8 +4,8 @@ use std::collections::HashMap;
 use std::sync::mpsc;
 use std::time::Duration;
 use veyra_shell::{
-    activate_workspace, configure_panel, install_shell_css, launch, shell_window,
-    read_system_status, spawn_workspace_monitor, update_clock, WorkspaceSnapshot,
+    activate_workspace, configure_panel, install_shell_css, launch, read_system_status,
+    shell_window, spawn_workspace_monitor, update_clock, WorkspaceSnapshot,
 };
 
 const APP_ID: &str = "org.veyra.Panel";
