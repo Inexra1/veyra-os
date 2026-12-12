@@ -69,6 +69,11 @@ fn build_panel(app: &Application) {
     settings.connect_clicked(|_| launch("veyra-settings"));
     bar.append(&settings);
 
+    let monitor = Button::with_label("Monitor");
+    monitor.add_css_class("veyra-button");
+    monitor.connect_clicked(|_| launch("veyra-monitor"));
+    bar.append(&monitor);
+
     let network = Button::with_label("Network —");
     network.add_css_class("veyra-button");
     network.set_tooltip_text(Some("Open network settings"));
