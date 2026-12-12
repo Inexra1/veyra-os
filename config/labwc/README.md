@@ -6,7 +6,7 @@ This directory contains the first Veyra session configuration for the labwc Wayl
 
 - `rc.xml`: keeps labwc's built-in keybindings and adds Veyra shortcuts.
 - `menu.xml`: provides a small desktop menu for the terminal, file manager, reconfigure action and session exit.
-- `autostart`: starts Mako notifications when available.
+- `autostart`: starts Mako notifications, the Veyra top panel and dock when their executables are installed.
 - `environment`: sets a modest cursor size and leaves keyboard layout selection to the user or installer.
 
 ## Initial shortcuts
@@ -15,7 +15,7 @@ This directory contains the first Veyra session configuration for the labwc Wayl
 | --- | --- |
 | Super + Enter | Open Foot terminal |
 | Super + E | Open PCManFM |
-| Super + R | Reload labwc configuration |
+| Super + R | Reload labwc configuration |\n| Super + Space | Open Veyra launcher |\n| Super + I | Open Veyra Settings |
 | Super + F1 | Open Veyra menu |
 | Right-click desktop | Open Veyra menu |
 
