@@ -85,8 +85,12 @@ pub fn visible_dock_items(pinned: &[DockItem], running: &[DockItem]) -> Vec<Dock
     for item in pinned.iter().chain(running.iter()) {
         if seen.insert(item.desktop_id.clone()) {
             let mut visible = item.clone();
-            visible.pinned = pinned.iter().any(|entry| entry.desktop_id == item.desktop_id);
-            visible.running = running.iter().any(|entry| entry.desktop_id == item.desktop_id);
+            visible.pinned = pinned
+                .iter()
+                .any(|entry| entry.desktop_id == item.desktop_id);
+            visible.running = running
+                .iter()
+                .any(|entry| entry.desktop_id == item.desktop_id);
             result.push(visible);
         }
     }
@@ -96,7 +100,9 @@ pub fn visible_dock_items(pinned: &[DockItem], running: &[DockItem]) -> Vec<Dock
 
 #[cfg(test)]
 mod tests {
-    use super::{visible_dock_items, DockConfig, DockItem, DockPosition, PanelConfig, PanelSection};
+    use super::{
+        visible_dock_items, DockConfig, DockItem, DockPosition, PanelConfig, PanelSection,
+    };
 
     fn item(id: &str, pinned: bool, running: bool) -> DockItem {
         DockItem {
