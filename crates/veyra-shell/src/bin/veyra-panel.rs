@@ -3,7 +3,7 @@ use gtk::{Application, Box as GtkBox, Button, Label, Orientation};
 use std::sync::mpsc;
 use std::time::Duration;
 use veyra_shell::{
-    configure_panel, install_shell_css, launch, shell_window, spawn_workspace_monitor,
+    activate_workspace, configure_panel, install_shell_css, launch, shell_window, spawn_workspace_monitor,
     update_clock, WorkspaceSnapshot,
 };
 
@@ -38,6 +38,15 @@ fn build_panel(app: &Application) {
     workspace.add_css_class("veyra-muted");
     workspace.set_margin_start(12);
     bar.append(&workspace);
+
+    for workspace_name in ["Home", "Work", "Study", "Extra"] {
+        let switch = Button::with_label(workspace_name);
+        switch.add_css_class("veyra-button");
+        switch.connect_clicked(move |_| {
+            let _ = activate_workspace(workspace_name);
+        });
+        bar.append(&switch);
+    }
 
     let spacer = GtkBox::new(Orientation::Horizontal, 0);
     spacer.set_hexpand(true);
