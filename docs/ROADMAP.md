@@ -34,7 +34,7 @@ This roadmap describes intended work, not completed features. Items are complete
 - [ ] Build an application launcher
 - [ ] Build a settings application
 - [ ] Add a lightweight system monitor
-- [ ] Evaluate GTK4/Relm4 dependency and memory costs
+- [ ] Evaluate GTK4/Relm4 dependency and memory costs\n- [ ] Implement and test the Subtle motion defaults and optional visual effects
 
 ## Milestone 4 — Packaging and images
 
