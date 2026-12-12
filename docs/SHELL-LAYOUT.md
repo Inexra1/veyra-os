@@ -37,7 +37,9 @@ Wayland event monitors:
   and audio status from `wpctl`; a missing device or command displays a
   neutral unavailable label. Network and audio controls open the respective
   desktop settings tools when installed. System status is refreshed every
-  five seconds; workspace snapshots arrive on protocol events, and the GTK
+  five seconds; the resource summary reads `/proc/meminfo` and `/proc/loadavg`
+  at the same low frequency. Load is the kernel load average, not a CPU
+  percentage. Workspace snapshots arrive on protocol events, and the GTK
   timer only drains the local channel rather than polling the compositor.
 - `veyra-dock`: a centered bottom layer surface with pinned Apps, Files,
   Terminal and Settings launchers. It uses shell-core ordering logic and
@@ -68,7 +70,8 @@ while packaging is unfinished.
 
 ## Remaining integration work
 
-Network, audio and battery status backends, arbitrary running-application
+Network, audio and battery status backends, a full interactive system monitor,
+arbitrary running-application
 entries, drag-and-drop, auto-hide and visual testing are still outstanding.
 Workspace discovery, activation and existing-window activation need live
 labwc session validation. Verify that the selected Debian labwc build
