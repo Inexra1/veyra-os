@@ -38,8 +38,11 @@ The `veyra-shell` crate now builds two separate GTK4 applications and contains a
   supported pinned applications with a small running dot. The monitor runs
   inside the dock process, exits if the compositor lacks the protocol, and
   does not install a separate background service. The first implementation
-  only marks the four known dock entries; arbitrary running-app entries and
-  focusing an existing window from the dock are not implemented yet.
+  marks the four known dock entries. Clicking a marked entry now asks labwc
+  to activate the matching window through `zwlr_foreign_toplevel_manager_v1`;
+  if no matching window or protocol is available, it falls back to launching
+  the application. The request is best-effort because Wayland does not
+  guarantee that the compositor will grant activation.
 
 A small C bridge calls GTK4 Layer Shell because that library exposes the
 Wayland-specific surface setup through its C ABI. Rust still owns the GTK
@@ -54,8 +57,9 @@ usable while packaging is unfinished.
 ## Remaining integration work
 
 Network, audio and battery status backends, real workspace state, arbitrary
-running-application entries, focusing an existing window from the dock,
-drag-and-drop, auto-hide and visual testing are still outstanding. The panel's
+running-application entries, drag-and-drop, auto-hide and visual testing are
+still outstanding. Existing-window activation is implemented but needs live
+labwc validation. The panel's
 workspace label is explicitly a neutral count rather than live state. Verify
 that the selected Debian labwc version advertises the optional foreign-toplevel
 protocol, and test the layer surfaces in a real labwc session before treating
