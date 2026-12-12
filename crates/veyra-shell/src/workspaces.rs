@@ -21,7 +21,7 @@ pub struct WorkspaceSnapshot {
 }
 
 struct WorkspaceData {
-    proxy: ExtWorkspaceHandleV1,
+    _proxy: ExtWorkspaceHandleV1,
     name: String,
     active: bool,
 }
@@ -76,7 +76,7 @@ impl Dispatch<ExtWorkspaceManagerV1, ()> for WorkspaceMonitor {
                     .insert(
                         workspace.id(),
                         WorkspaceData {
-                            proxy: workspace,
+                            _proxy: workspace,
                             name: String::new(),
                             active: false,
                         },
@@ -125,8 +125,8 @@ impl Dispatch<ExtWorkspaceHandleV1, ()> for WorkspaceMonitor {
 
 impl Dispatch<ExtWorkspaceGroupHandleV1, ()> for WorkspaceMonitor {
     fn event(
-        _state: &mut Self,
-        _proxy: &ExtWorkspaceGroupHandleV1,
+        state: &mut Self,
+        proxy: &ExtWorkspaceGroupHandleV1,
         event: ext_workspace_group_handle_v1::Event,
         _data: &(),
         _conn: &Connection,
