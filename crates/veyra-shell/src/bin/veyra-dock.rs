@@ -7,9 +7,7 @@ use std::time::Duration;
 use veyra_shell::{
     configure_dock, install_shell_css, launch, shell_window, spawn_toplevel_monitor, RunningWindow,
 };
-use veyra_shell_core::{
-    parse_dock_pins, running_dock_entries, visible_dock_items, DockItem,
-};
+use veyra_shell_core::{parse_dock_pins, running_dock_entries, visible_dock_items, DockItem};
 
 const DEFAULT_PINS: &str = include_str!("../../../../config/dock/default.conf");
 
@@ -76,8 +74,7 @@ fn render_items(dock: &GtkBox, pinned: &[DockItem], windows: &[RunningWindow]) {
         dock.remove(&child);
     }
 
-    let running_app_ids: Vec<String> =
-        windows.iter().map(|window| window.app_id.clone()).collect();
+    let running_app_ids: Vec<String> = windows.iter().map(|window| window.app_id.clone()).collect();
     let running = running_dock_entries(pinned, &running_app_ids);
     let items = visible_dock_items(pinned, &running);
 
