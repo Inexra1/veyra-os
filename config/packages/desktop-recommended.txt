@@ -21,6 +21,10 @@ brightnessctl
 swayidle
 swaylock
 
+# Veyra graphical desktop applications
+veyra-settings
+veyra-launcher
+
 # Basic font coverage and user directories
 fonts-dejavu-core
 fonts-noto-core
