@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Veyra System Monitor
+Comment=View system activity and manage power actions
+Exec=veyra-monitor
+Icon=utilities-system-monitor-symbolic
+Terminal=false
+Categories=System;Monitor;
+StartupNotify=true
