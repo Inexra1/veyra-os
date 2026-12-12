@@ -23,7 +23,7 @@ pub fn configure_dock(window: &ApplicationWindow) {
     unsafe { veyra_layer_shell_configure_dock(window.as_ptr().cast()) };
 }
 
-/// Create a borderless shell surface with a predictable app identity.
+/// Create a borderless GTK application window for a shell surface.
 pub fn shell_window(
     app: &Application,
     title: &str,
