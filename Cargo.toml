@@ -8,6 +8,7 @@ members = [
     "crates/veyra-shell-core",
     "crates/veyra-shell",
     "crates/veyra-settings",
+    "crates/veyra-monitor",
 ]
 
 [workspace.package]
