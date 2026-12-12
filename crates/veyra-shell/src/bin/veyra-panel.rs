@@ -1,6 +1,11 @@
 use gtk::prelude::*;
+use std::sync::mpsc;
+use std::time::Duration;
 use gtk::{Application, Box as GtkBox, Button, Label, Orientation};
-use veyra_shell::{configure_panel, install_shell_css, launch, shell_window, update_clock};
+use veyra_shell::{
+    configure_panel, install_shell_css, launch, shell_window, spawn_workspace_monitor,
+    update_clock, WorkspaceSnapshot,
+};
 
 const APP_ID: &str = "org.veyra.Panel";
 
@@ -29,7 +34,7 @@ fn build_panel(app: &Application) {
     brand.connect_clicked(|_| launch("veyra-launcher"));
     bar.append(&brand);
 
-    let workspace = Label::new(Some("4 Workspaces"));
+    let workspace = Label::new(Some("Workspaces unavailable"));
     workspace.add_css_class("veyra-muted");
     workspace.set_margin_start(12);
     bar.append(&workspace);
@@ -54,6 +59,24 @@ fn build_panel(app: &Application) {
     clock.set_margin_end(16);
     update_clock(&clock);
     bar.append(&clock);
+
+    let (workspace_sender, workspace_receiver) = mpsc::channel();
+    let _workspace_monitor = spawn_workspace_monitor(workspace_sender);
+    let workspace_for_updates = workspace.clone();
+    gtk::glib::timeout_add_local(Duration::from_millis(500), move || {
+        let mut latest: Option<Vec<WorkspaceSnapshot>> = None;
+        while let Ok(snapshot) = workspace_receiver.try_recv() {
+            latest = Some(snapshot);
+        }
+        if let Some(workspaces) = latest {
+            let active = workspaces.iter().find(|item| item.active);
+            let label = active
+                .map(|item| item.name.as_str())
+                .unwrap_or("No active workspace reported");
+            workspace_for_updates.set_text(label);
+        }
+        gtk::glib::ControlFlow::Continue
+    });
 
     let clock_for_tick = clock.clone();
     gtk::glib::timeout_add_seconds_local(30, move || {
