@@ -92,4 +92,4 @@ Presets must only set the individual controls; users can switch to Custom and ch
 
 ## Current status
 
-This document records the intended visual direction and settings specification only. It does not mean that a panel, dock, launcher, Settings page, theme or animation system has already been implemented. The initial compositor remains labwc, and the initial terminal/file-manager/notification choices remain Foot, PCManFM and Mako until replaced or configured in later milestones.
+The launcher now has an initial GTK4 application window, and the Settings application has an initial Appearance & Motion page with per-user preference persistence. The panel and dock are still state models only; actual layer-shell surfaces, compositor integration, theme application and live effect controls remain unimplemented. The initial compositor remains labwc, with Foot, PCManFM and Mako as the initial terminal/file-manager/notification choices.
