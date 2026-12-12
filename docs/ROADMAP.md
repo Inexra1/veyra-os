@@ -34,9 +34,10 @@ This roadmap describes intended work, not completed features. Items are complete
 - [x] Add panel sections and dock state/ordering model
 - [x] Build an initial GTK4 graphical application launcher window
 - [x] Add Rust launcher core with GLib/GIO C discovery and launch bridge
-- [ ] Build a settings application
-- [x] Create a dependency-light Rust settings model with motion presets and Reduce Motion override
-- [ ] Connect settings controls to real compositor and desktop behaviour
+- [x] Build an initial GTK4 Appearance & Motion settings application
+- [x] Create a Rust settings model with motion presets, Reduce Motion override and TOML serialization
+- [ ] Connect saved settings to real compositor and desktop behaviour
+- [x] Save appearance and motion preferences per user
 - [ ] Add a lightweight system monitor
 - [ ] Evaluate GTK4/Relm4 dependency and memory costs on target hardware
 - [ ] Implement and test the Subtle motion defaults and optional visual effects
