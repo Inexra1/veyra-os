@@ -25,12 +25,12 @@ This roadmap describes intended work, not completed features. Items are complete
 - [x] Draft password-based and optional automatic greetd login configurations
 - [x] Add a Veyra session startup wrapper and CI smoke test
 - [ ] Verify greetd session startup and shutdown
-- [ ] Test Mako, Foot and PCManFM integration
+- [ ] Test panel/dock layer placement, Mako, Foot and PCManFM integration
 - [ ] Record idle RAM and boot measurements
 
 ## Milestone 3 — Veyra desktop applications
 
-- [ ] Implement the graphical top panel and dock windows
+- [x] Implement initial GTK4 Wayland layer-shell top panel and bottom dock windows
 - [x] Add panel sections and dock state/ordering model
 - [x] Build an initial GTK4 graphical application launcher window
 - [x] Add Rust launcher core with GLib/GIO C discovery and launch bridge
