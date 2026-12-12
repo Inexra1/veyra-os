@@ -104,7 +104,10 @@ fn format_resources(meminfo: &str, loadavg: &str) -> String {
     };
     let total = value_kib("MemTotal");
     let available = value_kib("MemAvailable");
-    let load = loadavg.split_whitespace().next().and_then(|value| value.parse::<f32>().ok());
+    let load = loadavg
+        .split_whitespace()
+        .next()
+        .and_then(|value| value.parse::<f32>().ok());
     match (total, available, load) {
         (Some(total), Some(available), Some(load)) if total > 0 && available <= total => {
             let used_gib = (total - available) as f64 / 1_048_576.0;
