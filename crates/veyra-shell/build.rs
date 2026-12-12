@@ -10,5 +10,8 @@ fn main() {
     for include in library.include_paths {
         build.include(include);
     }
-    build.warnings(true).extra_warnings(true).compile("veyra_layer_shell_bridge");
+    build
+        .warnings(true)
+        .extra_warnings(true)
+        .compile("veyra_layer_shell_bridge");
 }
