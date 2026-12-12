@@ -1,7 +1,11 @@
 use gtk::prelude::*;
+use std::fs;
+use std::path::PathBuf;
 use gtk::{Application, Box as GtkBox, Button, Label, Orientation};
 use veyra_shell::{configure_dock, install_shell_css, launch, shell_window};
-use veyra_shell_core::{visible_dock_items, DockItem};
+use veyra_shell_core::{parse_dock_pins, visible_dock_items};
+
+const DEFAULT_PINS: &str = include_str!("../../../../config/dock/default.conf");
 
 const APP_ID: &str = "org.veyra.Dock";
 
@@ -11,38 +15,24 @@ fn main() {
     app.run();
 }
 
+
+fn user_pin_file() -> Option<PathBuf> {
+    let config_root = std::env::var_os("XDG_CONFIG_HOME")
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".config")))?;
+    Some(config_root.join("veyra/dock.conf"))
+}
+
 fn build_dock(app: &Application) {
     install_shell_css();
 
     let window = shell_window(app, "Veyra Dock", 440, 82);
     configure_dock(&window);
 
-    let pinned = vec![
-        DockItem {
-            desktop_id: "veyra-launcher.desktop".to_owned(),
-            label: "Apps".to_owned(),
-            pinned: true,
-            running: false,
-        },
-        DockItem {
-            desktop_id: "pcmanfm.desktop".to_owned(),
-            label: "Files".to_owned(),
-            pinned: true,
-            running: false,
-        },
-        DockItem {
-            desktop_id: "foot.desktop".to_owned(),
-            label: "Terminal".to_owned(),
-            pinned: true,
-            running: false,
-        },
-        DockItem {
-            desktop_id: "veyra-settings.desktop".to_owned(),
-            label: "Settings".to_owned(),
-            pinned: true,
-            running: false,
-        },
-    ];
+    let pin_contents = user_pin_file()
+        .and_then(|path| fs::read_to_string(path).ok())
+        .unwrap_or_else(|| DEFAULT_PINS.to_owned());
+    let pinned = parse_dock_pins(&pin_contents);
     let items = visible_dock_items(&pinned, &[]);
 
     let dock = GtkBox::new(Orientation::Horizontal, 8);
@@ -59,7 +49,7 @@ fn build_dock(app: &Application) {
             "veyra-launcher.desktop" => ("◇", "veyra-launcher"),
             "pcmanfm.desktop" => ("▱", "pcmanfm"),
             "foot.desktop" => ("⌁", "foot"),
-            "veyra-settings.desktop" => ("✳", "veyra-settings"),
+            "org.veyra.Settings.desktop" => ("✳", "veyra-settings"),
             _ => ("·", ""),
         };
 
