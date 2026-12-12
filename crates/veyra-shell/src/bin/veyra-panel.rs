@@ -87,7 +87,9 @@ fn build_panel(app: &Application) {
         if let Some(workspaces) = latest {
             for (name, button) in &workspace_buttons {
                 let available = workspaces.iter().any(|item| &item.name == name);
-                let active = workspaces.iter().any(|item| item.active && &item.name == name);
+                let active = workspaces
+                    .iter()
+                    .any(|item| item.active && &item.name == name);
                 button.set_sensitive(available);
                 if active {
                     button.add_css_class("veyra-workspace-active");
