@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Veyra Panel
+Comment=Veyra desktop top panel
+Exec=veyra-panel
+Icon=preferences-desktop-display-symbolic
+Terminal=false
+NoDisplay=true
