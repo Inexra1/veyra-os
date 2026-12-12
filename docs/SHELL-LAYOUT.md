@@ -24,12 +24,35 @@ The `veyra-shell-core` crate defines panel sections, dock preferences and
 pure logic for merging pinned and running applications without duplicates.
 It has no GUI dependency, so the model can be tested independently.
 
-## Not implemented yet
+## Initial graphical implementation
 
-The actual panel and dock windows, Wayland layer-shell placement, status
-indicator backends, workspace integration, pin persistence, drag-and-drop,
-and visual testing are not implemented. They must be added as graphical
-components and tested in a real labwc session before being called functional.
+The `veyra-shell` crate now builds two separate GTK4 applications:
+
+- `veyra-panel`: a top-anchored Wayland layer surface with a Veyra brand/menu
+  button, a workspace placeholder, Applications and Settings shortcuts, and
+  a local clock refreshed every 30 seconds.
+- `veyra-dock`: a centered bottom layer surface with pinned Apps, Files,
+  Terminal and Settings launchers. It uses the tested shell-core ordering
+  function and original geometric glyphs rather than copied application art.
+
+A small C bridge calls GTK4 Layer Shell because that library exposes the
+Wayland-specific surface setup through its C ABI. Rust still owns the GTK
+widgets, launch behavior and desktop policy. The panel reserves a 38-pixel
+exclusive zone; the dock does not reserve screen space. Both are configured
+before the windows are presented.
+
+The labwc autostart file starts Mako, the panel and dock when each executable
+is installed. Missing executables are skipped, so the current session remains
+usable while packaging is unfinished.
+
+## Remaining integration work
+
+Network, audio and battery status backends, real workspace state, live running
+application tracking, user-managed dock pins, drag-and-drop, auto-hide and
+visual testing are still outstanding. The workspace label is explicitly a
+placeholder, and the dock currently displays pinned entries only. Test the
+layer surfaces in a real labwc session before treating their placement and
+exclusive-zone behavior as verified.
 
 ## Performance rules
 
