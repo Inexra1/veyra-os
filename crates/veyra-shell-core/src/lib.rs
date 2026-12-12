@@ -121,6 +121,26 @@ pub fn wayland_app_id_for_dock_entry(desktop_id: &str) -> Option<&'static str> {
     }
 }
 
+
+/// Build the subset of pinned dock entries that currently have a mapped
+/// Wayland window. The caller supplies application IDs from compositor events.
+pub fn running_dock_entries(pinned: &[DockItem], running_app_ids: &[String]) -> Vec<DockItem> {
+    pinned
+        .iter()
+        .filter(|item| {
+            wayland_app_id_for_dock_entry(&item.desktop_id).is_some_and(|app_id| {
+                running_app_ids.iter().any(|running_id| running_id == app_id)
+            })
+        })
+        .cloned()
+        .map(|mut item| {
+            item.pinned = false;
+            item.running = true;
+            item
+        })
+        .collect()
+}
+
 /// Merge pinned and running applications without showing duplicates.
 ///
 /// Pinned applications retain their configured order. Running-only
@@ -148,7 +168,8 @@ pub fn visible_dock_items(pinned: &[DockItem], running: &[DockItem]) -> Vec<Dock
 #[cfg(test)]
 mod tests {
     use super::{
-        parse_dock_pins, visible_dock_items, wayland_app_id_for_dock_entry, DockConfig, DockItem, DockPosition, PanelConfig,
+        parse_dock_pins, running_dock_entries, visible_dock_items,
+        wayland_app_id_for_dock_entry, DockConfig, DockItem, DockPosition, PanelConfig,
         PanelSection,
     };
 
@@ -218,6 +239,22 @@ missing-label.desktop|",
             Some("pcmanfm")
         );
         assert_eq!(wayland_app_id_for_dock_entry("unknown.desktop"), None);
+    }
+
+
+    #[test]
+    fn running_dock_entries_only_marks_matching_pinned_apps() {
+        let pinned = parse_dock_pins(
+            "veyra-launcher.desktop|Apps\\nfoot.desktop|Terminal\\npcmanfm.desktop|Files",
+        );
+        let running = running_dock_entries(
+            &pinned,
+            &["foot".to_owned(), "unrelated.app".to_owned()],
+        );
+        assert_eq!(running.len(), 1);
+        assert_eq!(running[0].desktop_id, "foot.desktop");
+        assert!(!running[0].pinned);
+        assert!(running[0].running);
     }
 
     #[test]
