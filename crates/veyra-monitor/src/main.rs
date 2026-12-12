@@ -58,7 +58,10 @@ fn memory_values(contents: &str) -> (Option<u64>, Option<u64>) {
         let Some((key, value)) = line.split_once(':') else {
             continue;
         };
-        let number = value.split_whitespace().next().and_then(|part| part.parse().ok());
+        let number = value
+            .split_whitespace()
+            .next()
+            .and_then(|part| part.parse().ok());
         match key {
             "MemTotal" => total = number,
             "MemAvailable" => available = number,
@@ -237,7 +240,11 @@ fn build_window(application: &Application) {
         }
 
         if let (Some(used), Some(total)) = (metrics.memory_used_kib, metrics.memory_total_kib) {
-            let fraction = if total == 0 { 0.0 } else { used as f64 / total as f64 };
+            let fraction = if total == 0 {
+                0.0
+            } else {
+                used as f64 / total as f64
+            };
             memory_value_tick.set_text(&format!("{:.2} / {:.2} GiB", gib(used), gib(total)));
             memory_bar_tick.set_fraction(fraction.clamp(0.0, 1.0));
             memory_bar_tick.set_text(Some(&format!("{:.0}%", fraction * 100.0)));
@@ -326,6 +333,9 @@ mod tests {
 
     #[test]
     fn uptime_is_human_readable() {
-        assert_eq!(format_uptime("90061.00 12345.00"), Some("1d 1h 1m".to_owned()));
+        assert_eq!(
+            format_uptime("90061.00 12345.00"),
+            Some("1d 1h 1m".to_owned())
+        );
     }
 }
