@@ -31,7 +31,7 @@ Wayland event monitors:
 
 - `veyra-panel`: a top-anchored Wayland layer surface with a Veyra brand/menu
   button, an active-workspace label, Home/Work/Study/Extra switch buttons,
-  Applications and Settings shortcuts, and a local clock refreshed every
+  Applications, Settings and System Monitor shortcuts, and a local clock refreshed every
   30 seconds. It also shows best-effort network, audio and battery status.
   Network status is read from sysfs, battery status from power-supply sysfs,
   and audio status from `wpctl`; a missing device or command displays a
@@ -70,7 +70,7 @@ while packaging is unfinished.
 
 ## Remaining integration work
 
-Network, audio and battery status backends, a full interactive system monitor,
+Network, audio and battery status backends, arbitrary running-application entries,
 arbitrary running-application
 entries, drag-and-drop, auto-hide and visual testing are still outstanding.
 Workspace discovery, activation and existing-window activation need live
