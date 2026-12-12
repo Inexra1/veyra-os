@@ -109,6 +109,18 @@ pub fn parse_dock_pins(contents: &str) -> Vec<DockItem> {
         .collect()
 }
 
+
+/// Map the initial dock desktop-file IDs to their Wayland application IDs.
+pub fn wayland_app_id_for_dock_entry(desktop_id: &str) -> Option<&'static str> {
+    match desktop_id {
+        "veyra-launcher.desktop" => Some("org.veyra.Launcher"),
+        "pcmanfm.desktop" => Some("pcmanfm"),
+        "foot.desktop" => Some("foot"),
+        "org.veyra.Settings.desktop" => Some("org.veyra.Settings"),
+        _ => None,
+    }
+}
+
 /// Merge pinned and running applications without showing duplicates.
 ///
 /// Pinned applications retain their configured order. Running-only
@@ -136,7 +148,7 @@ pub fn visible_dock_items(pinned: &[DockItem], running: &[DockItem]) -> Vec<Dock
 #[cfg(test)]
 mod tests {
     use super::{
-        parse_dock_pins, visible_dock_items, DockConfig, DockItem, DockPosition, PanelConfig,
+        parse_dock_pins, visible_dock_items, wayland_app_id_for_dock_entry, DockConfig, DockItem, DockPosition, PanelConfig,
         PanelSection,
     };
 
@@ -192,6 +204,20 @@ missing-label.desktop|",
         assert_eq!(pins[0].desktop_id, "foot.desktop");
         assert_eq!(pins[0].label, "Terminal");
         assert!(pins.iter().all(|entry| entry.pinned && !entry.running));
+    }
+
+
+    #[test]
+    fn dock_entries_map_to_their_wayland_application_ids() {
+        assert_eq!(
+            wayland_app_id_for_dock_entry("veyra-launcher.desktop"),
+            Some("org.veyra.Launcher")
+        );
+        assert_eq!(
+            wayland_app_id_for_dock_entry("pcmanfm.desktop"),
+            Some("pcmanfm")
+        );
+        assert_eq!(wayland_app_id_for_dock_entry("unknown.desktop"), None);
     }
 
     #[test]
