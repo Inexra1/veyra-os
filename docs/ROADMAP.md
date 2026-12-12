@@ -40,6 +40,7 @@ This roadmap describes intended work, not completed features. Items are complete
 - [ ] Connect saved settings to real compositor and desktop behaviour
 - [x] Save appearance and motion preferences per user
 - [x] Add the first event-driven running-window monitor and pinned-app indicators (Wayland protocol integration; live-session validation pending)
+- [x] Add click-to-activate for an already-running pinned app through the wlroots foreign-toplevel protocol (live-session validation pending)
 - [ ] Add a lightweight system monitor
 - [ ] Evaluate GTK4/Relm4 dependency and memory costs on target hardware
 - [ ] Implement and test the Subtle motion defaults and optional visual effects
