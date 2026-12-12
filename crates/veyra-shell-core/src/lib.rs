@@ -90,12 +90,13 @@ pub fn parse_dock_pins(contents: &str) -> Vec<DockItem> {
             let (desktop_id, label) = line.split_once('|')?;
             let desktop_id = desktop_id.trim();
             let label = label.trim();
-            if desktop_id.is_empty()
-                || label.is_empty()
-                || !desktop_id.ends_with(".desktop")
-                || desktop_id.contains('/')
-                || desktop_id.contains('\\')
-            {
+            let supported = [
+                "veyra-launcher.desktop",
+                "pcmanfm.desktop",
+                "foot.desktop",
+                "org.veyra.Settings.desktop",
+            ];
+            if label.is_empty() || !supported.contains(&desktop_id) {
                 return None;
             }
             Some(DockItem {
@@ -179,7 +180,13 @@ mod tests {
     #[test]
     fn dock_pin_file_parses_valid_entries_and_ignores_invalid_lines() {
         let pins = parse_dock_pins(
-            "# Veyra dock pins\\n\\nfoot.desktop|Terminal\\npcmanfm.desktop|Files\\ninvalid\\n../bad.desktop|Bad\\nmissing-label.desktop|",
+            "# Veyra dock pins
+
+foot.desktop|Terminal
+pcmanfm.desktop|Files
+invalid
+../bad.desktop|Bad
+missing-label.desktop|",
         );
         assert_eq!(pins.len(), 2);
         assert_eq!(pins[0].desktop_id, "foot.desktop");
