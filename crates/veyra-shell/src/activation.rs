@@ -6,12 +6,8 @@ use wayland_client::globals::{registry_queue_init, GlobalListContents};
 use wayland_client::protocol::{wl_registry, wl_seat};
 use wayland_client::{Connection, Dispatch, QueueHandle};
 use wayland_protocols_wlr::foreign_toplevel::v1::client::{
-    zwlr_foreign_toplevel_handle_v1::{
-        self, ZwlrForeignToplevelHandleV1,
-    },
-    zwlr_foreign_toplevel_manager_v1::{
-        self, ZwlrForeignToplevelManagerV1,
-    },
+    zwlr_foreign_toplevel_handle_v1::{self, ZwlrForeignToplevelHandleV1},
+    zwlr_foreign_toplevel_manager_v1::{self, ZwlrForeignToplevelManagerV1},
 };
 
 #[derive(Default)]
@@ -94,11 +90,7 @@ pub fn activate_application(app_id: &str) -> bool {
     };
     let handle = queue.handle();
 
-    let Ok(manager) = globals.bind::<ZwlrForeignToplevelManagerV1, _, _>(
-        &handle,
-        1..=3,
-        (),
-    ) else {
+    let Ok(manager) = globals.bind::<ZwlrForeignToplevelManagerV1, _, _>(&handle, 1..=3, ()) else {
         return false;
     };
     let Ok(seat) = globals.bind::<wl_seat::WlSeat, _, _>(&handle, 1..=1, ()) else {
@@ -111,7 +103,9 @@ pub fn activate_application(app_id: &str) -> bool {
     }
 
     let target = state.app_ids.iter().find_map(|(id, found_app_id)| {
-        (found_app_id == app_id).then(|| state.handles.get(id)).flatten()
+        (found_app_id == app_id)
+            .then(|| state.handles.get(id))
+            .flatten()
     });
     let Some(target) = target else {
         return false;
