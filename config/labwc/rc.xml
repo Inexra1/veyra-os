@@ -17,6 +17,12 @@
     <keybind key="W-e">
       <action name="Execute" command="pcmanfm"/>
     </keybind>
+    <keybind key="W-space">
+      <action name="Execute" command="veyra-launcher"/>
+    </keybind>
+    <keybind key="W-i">
+      <action name="Execute" command="veyra-settings"/>
+    </keybind>
     <keybind key="W-r">
       <action name="Reconfigure"/>
     </keybind>
