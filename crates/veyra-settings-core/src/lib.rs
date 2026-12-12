@@ -16,7 +16,7 @@ pub enum MotionProfile {
 }
 
 /// Intensity for an optional visual effect.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub enum EffectLevel {
     Off,
     Subtle,
@@ -24,7 +24,7 @@ pub enum EffectLevel {
 }
 
 /// Window corner treatment.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub enum CornerRadius {
     Square,
     Small,
@@ -52,7 +52,7 @@ pub struct EffectInfo {
 ///
 /// These are preferences only: this crate does not apply compositor settings
 /// or persist data to disk.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct MotionSettings {
     pub profile: MotionProfile,
