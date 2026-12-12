@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Veyra Dock
+Comment=Veyra desktop application dock
+Exec=veyra-dock
+Icon=preferences-desktop-dock-symbolic
+Terminal=false
+NoDisplay=true
