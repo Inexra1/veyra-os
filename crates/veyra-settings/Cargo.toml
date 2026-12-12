@@ -1,0 +1,12 @@
+[package]
+name = "veyra-settings"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Graphical appearance and motion settings for Veyra OS"
+
+[dependencies]
+gtk = { package = "gtk4", version = "0.9" }
+toml = "0.8"
+veyra-settings-core = { path = "../veyra-settings-core" }
