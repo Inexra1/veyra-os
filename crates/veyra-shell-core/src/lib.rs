@@ -74,6 +74,41 @@ impl Default for DockConfig {
     }
 }
 
+
+/// Parse the user's dock pin list.
+///
+/// Each non-comment line contains a desktop file ID and a display label
+/// separated by a vertical bar. Invalid lines are ignored so one bad entry
+/// cannot prevent the desktop from starting.
+pub fn parse_dock_pins(contents: &str) -> Vec<DockItem> {
+    contents
+        .lines()
+        .filter_map(|line| {
+            let line = line.trim();
+            if line.is_empty() || line.starts_with('#') {
+                return None;
+            }
+            let (desktop_id, label) = line.split_once('|')?;
+            let desktop_id = desktop_id.trim();
+            let label = label.trim();
+            if desktop_id.is_empty()
+                || label.is_empty()
+                || !desktop_id.ends_with(".desktop")
+                || desktop_id.contains('/')
+                || desktop_id.contains('\\')
+            {
+                return None;
+            }
+            Some(DockItem {
+                desktop_id: desktop_id.to_owned(),
+                label: label.to_owned(),
+                pinned: true,
+                running: false,
+            })
+        })
+        .collect()
+}
+
 /// Merge pinned and running applications without showing duplicates.
 ///
 /// Pinned applications retain their configured order. Running-only
@@ -101,7 +136,7 @@ pub fn visible_dock_items(pinned: &[DockItem], running: &[DockItem]) -> Vec<Dock
 #[cfg(test)]
 mod tests {
     use super::{
-        visible_dock_items, DockConfig, DockItem, DockPosition, PanelConfig, PanelSection,
+        parse_dock_pins, visible_dock_items, DockConfig, DockItem, DockPosition, PanelConfig, PanelSection,
     };
 
     fn item(id: &str, pinned: bool, running: bool) -> DockItem {
@@ -139,6 +174,18 @@ mod tests {
         assert_eq!(ids, ["Files", "Browser", "Terminal"]);
         assert!(visible[1].pinned && visible[1].running);
         assert!(!visible[2].pinned && visible[2].running);
+    }
+
+
+    #[test]
+    fn dock_pin_file_parses_valid_entries_and_ignores_invalid_lines() {
+        let pins = parse_dock_pins(
+            "# Veyra dock pins\\n\\nfoot.desktop|Terminal\\npcmanfm.desktop|Files\\ninvalid\\n../bad.desktop|Bad\\nmissing-label.desktop|",
+        );
+        assert_eq!(pins.len(), 2);
+        assert_eq!(pins[0].desktop_id, "foot.desktop");
+        assert_eq!(pins[0].label, "Terminal");
+        assert!(pins.iter().all(|entry| entry.pinned && !entry.running));
     }
 
     #[test]
