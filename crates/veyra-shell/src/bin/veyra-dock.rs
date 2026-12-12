@@ -14,7 +14,7 @@ fn main() {
 fn build_dock(app: &Application) {
     install_shell_css();
 
-    let window = shell_window(app, "Veyra Dock", APP_ID, 440, 82);
+    let window = shell_window(app, "Veyra Dock", 440, 82);
     configure_dock(&window);
 
     let pinned = vec![
