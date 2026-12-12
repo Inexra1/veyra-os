@@ -1,8 +1,6 @@
 use gtk::prelude::*;
 use gtk::{Application, Box as GtkBox, Button, Label, Orientation};
-use veyra_shell::{
-    configure_panel, install_shell_css, launch, shell_window, update_clock,
-};
+use veyra_shell::{configure_panel, install_shell_css, launch, shell_window, update_clock};
 
 const APP_ID: &str = "org.veyra.Panel";
 
