@@ -3,8 +3,8 @@ use gtk::{Application, Box as GtkBox, Button, Label, Orientation};
 use std::sync::mpsc;
 use std::time::Duration;
 use veyra_shell::{
-    activate_workspace, configure_panel, install_shell_css, launch, shell_window, spawn_workspace_monitor,
-    update_clock, WorkspaceSnapshot,
+    activate_workspace, configure_panel, install_shell_css, launch, shell_window,
+    spawn_workspace_monitor, update_clock, WorkspaceSnapshot,
 };
 
 const APP_ID: &str = "org.veyra.Panel";
