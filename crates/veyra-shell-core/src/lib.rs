@@ -74,7 +74,6 @@ impl Default for DockConfig {
     }
 }
 
-
 /// Parse the user's dock pin list.
 ///
 /// Each non-comment line contains a supported desktop file ID and a display
@@ -136,7 +135,8 @@ pub fn visible_dock_items(pinned: &[DockItem], running: &[DockItem]) -> Vec<Dock
 #[cfg(test)]
 mod tests {
     use super::{
-        parse_dock_pins, visible_dock_items, DockConfig, DockItem, DockPosition, PanelConfig, PanelSection,
+        parse_dock_pins, visible_dock_items, DockConfig, DockItem, DockPosition, PanelConfig,
+        PanelSection,
     };
 
     fn item(id: &str, pinned: bool, running: bool) -> DockItem {
@@ -175,7 +175,6 @@ mod tests {
         assert!(visible[1].pinned && visible[1].running);
         assert!(!visible[2].pinned && visible[2].running);
     }
-
 
     #[test]
     fn dock_pin_file_parses_valid_entries_and_ignores_invalid_lines() {
