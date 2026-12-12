@@ -29,8 +29,10 @@ It has no GUI dependency, so the model can be tested independently.
 The `veyra-shell` crate now builds two separate GTK4 applications and contains a Wayland event monitor:
 
 - `veyra-panel`: a top-anchored Wayland layer surface with a Veyra brand/menu
-  button, a workspace placeholder, Applications and Settings shortcuts, and
-  a local clock refreshed every 30 seconds.
+  button, the active workspace name from the standard ext-workspace protocol,
+  Applications and Settings shortcuts, and a local clock refreshed every
+  30 seconds. Workspace snapshots arrive on protocol events; the GTK timer
+  only drains the local channel and does not poll the compositor.
 - `veyra-dock`: a centered bottom layer surface with pinned Apps, Files,
   Terminal and Settings launchers. It uses the tested shell-core ordering
   function and original geometric glyphs rather than copied application art.
@@ -56,9 +58,11 @@ usable while packaging is unfinished.
 
 ## Remaining integration work
 
-Network, audio and battery status backends, real workspace state, arbitrary
-running-application entries, drag-and-drop, auto-hide and visual testing are
-still outstanding. Existing-window activation is implemented but needs live
+Network, audio and battery status backends, arbitrary running-application
+entries, drag-and-drop, auto-hide and visual testing are still outstanding.
+The workspace monitor uses ext-workspace-v1 and displays the active workspace
+when the compositor advertises that protocol; this still needs live labwc
+session validation. Existing-window activation is implemented but needs live
 labwc validation. The panel's
 workspace label is explicitly a neutral count rather than live state. Verify
 that the selected Debian labwc version advertises the optional foreign-toplevel
