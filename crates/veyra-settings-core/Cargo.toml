@@ -7,3 +7,5 @@ authors.workspace = true
 description = "Performance-aware settings model for Veyra OS"
 [dependencies]
 serde = { version = "1", features = ["derive"] }
+[dev-dependencies]
+toml = "0.8"
