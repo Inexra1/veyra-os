@@ -71,16 +71,14 @@ impl Dispatch<ExtWorkspaceManagerV1, ()> for WorkspaceMonitor {
     ) {
         match event {
             ext_workspace_manager_v1::Event::Workspace { workspace } => {
-                state
-                    .workspaces
-                    .insert(
-                        workspace.id(),
-                        WorkspaceData {
-                            _proxy: workspace,
-                            name: String::new(),
-                            active: false,
-                        },
-                    );
+                state.workspaces.insert(
+                    workspace.id(),
+                    WorkspaceData {
+                        _proxy: workspace,
+                        name: String::new(),
+                        active: false,
+                    },
+                );
             }
             ext_workspace_manager_v1::Event::WorkspaceGroup { workspace_group } => {
                 state.groups.insert(workspace_group.id(), workspace_group);
