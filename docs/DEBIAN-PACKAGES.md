@@ -17,6 +17,8 @@ These files are package manifests, not installer scripts. Do not pipe them into 
 - `dbus-user-session`: per-user D-Bus session integration.
 - `libgtk4-layer-shell0`: Wayland layer-shell runtime used by Veyra's top panel and dock.
 
+The panel and dock are built against GTK4 and GTK4 Layer Shell. Their build environment needs the corresponding GTK4 and GTK4 Layer Shell development headers; the installed desktop only needs the runtime library listed above.
+
 ## Recommended daily-use additions
 
 The recommended manifest currently selects:
