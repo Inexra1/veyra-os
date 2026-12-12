@@ -1,5 +1,6 @@
 use gtk::prelude::*;
 use gtk::{Application, Box as GtkBox, Button, Label, Orientation};
+use std::collections::HashMap;
 use std::sync::mpsc;
 use std::time::Duration;
 use veyra_shell::{
@@ -39,9 +40,12 @@ fn build_panel(app: &Application) {
     workspace.set_margin_start(12);
     bar.append(&workspace);
 
+    let mut workspace_buttons = HashMap::new();
     for workspace_name in ["Home", "Work", "Study", "Extra"] {
         let switch = Button::with_label(workspace_name);
         switch.add_css_class("veyra-button");
+        switch.set_sensitive(false);
+        workspace_buttons.insert(workspace_name.to_owned(), switch.clone());
         switch.connect_clicked(move |_| {
             let workspace_name = workspace_name.to_owned();
             std::thread::spawn(move || {
@@ -81,6 +85,16 @@ fn build_panel(app: &Application) {
             latest = Some(snapshot);
         }
         if let Some(workspaces) = latest {
+            for (name, button) in &workspace_buttons {
+                let available = workspaces.iter().any(|item| &item.name == name);
+                let active = workspaces.iter().any(|item| item.active && &item.name == name);
+                button.set_sensitive(available);
+                if active {
+                    button.add_css_class("veyra-workspace-active");
+                } else {
+                    button.remove_css_class("veyra-workspace-active");
+                }
+            }
             let active = workspaces.iter().find(|item| item.active);
             let label = active
                 .map(|item| item.name.as_str())
