@@ -5,7 +5,7 @@ pub use activation::activate_application;
 pub mod toplevels;
 pub use toplevels::{spawn_toplevel_monitor, RunningWindow};
 pub mod workspaces;
-pub use workspaces::{spawn_workspace_monitor, WorkspaceSnapshot};
+pub use workspaces::{activate_workspace, spawn_workspace_monitor, WorkspaceSnapshot};
 
 use gtk::prelude::*;
 use gtk::{gdk::Display, Application, ApplicationWindow, CssProvider};
