@@ -26,7 +26,7 @@ It has no GUI dependency, so the model can be tested independently.
 
 ## Initial graphical implementation
 
-The `veyra-shell` crate now builds two separate GTK4 applications:
+The `veyra-shell` crate now builds two separate GTK4 applications and contains a Wayland event monitor:
 
 - `veyra-panel`: a top-anchored Wayland layer surface with a Veyra brand/menu
   button, a workspace placeholder, Applications and Settings shortcuts, and
@@ -34,6 +34,12 @@ The `veyra-shell` crate now builds two separate GTK4 applications:
 - `veyra-dock`: a centered bottom layer surface with pinned Apps, Files,
   Terminal and Settings launchers. It uses the tested shell-core ordering
   function and original geometric glyphs rather than copied application art.
+  It now listens for `ext-foreign-toplevel-list-v1` window events and marks
+  supported pinned applications with a small running dot. The monitor runs
+  inside the dock process, exits if the compositor lacks the protocol, and
+  does not install a separate background service. The first implementation
+  only marks the four known dock entries; arbitrary running-app entries and
+  focusing an existing window from the dock are not implemented yet.
 
 A small C bridge calls GTK4 Layer Shell because that library exposes the
 Wayland-specific surface setup through its C ABI. Rust still owns the GTK
@@ -47,17 +53,21 @@ usable while packaging is unfinished.
 
 ## Remaining integration work
 
-Network, audio and battery status backends, real workspace state, live running
-application tracking, user-managed dock pins, drag-and-drop, auto-hide and
-visual testing are still outstanding. The workspace label is explicitly a
-placeholder, and the dock currently displays pinned entries only. Test the
-layer surfaces in a real labwc session before treating their placement and
-exclusive-zone behavior as verified.
+Network, audio and battery status backends, real workspace state, arbitrary
+running-application entries, focusing an existing window from the dock,
+drag-and-drop, auto-hide and visual testing are still outstanding. The panel's
+workspace label is explicitly a neutral count rather than live state. Verify
+that the selected Debian labwc version advertises the optional foreign-toplevel
+protocol, and test the layer surfaces in a real labwc session before treating
+their placement and exclusive-zone behavior as verified.
 
 ## Performance rules
 
 The panel and dock should not poll system status continuously. Use event-driven
-updates where available and low-frequency refresh only where necessary.
+updates where available and low-frequency refresh only where necessary. The
+running-window monitor receives Wayland protocol events on a dedicated thread;
+the GTK dock checks its local message channel at a low frequency to apply UI
+updates, not to poll the compositor.
 Avoid continuous animation loops, large blur effects and default magnification.
 
 
