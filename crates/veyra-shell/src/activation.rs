@@ -90,7 +90,8 @@ pub fn activate_application(app_id: &str) -> bool {
     };
     let handle = queue.handle();
 
-    let Ok(_manager) = globals.bind::<ZwlrForeignToplevelManagerV1, _, _>(&handle, 1..=3, ()) else {
+    let Ok(_manager) = globals.bind::<ZwlrForeignToplevelManagerV1, _, _>(&handle, 1..=3, ())
+    else {
         return false;
     };
     let Ok(seat) = globals.bind::<wl_seat::WlSeat, _, _>(&handle, 1..=1, ()) else {
