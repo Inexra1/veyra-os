@@ -6,6 +6,7 @@ members = [
     "crates/veyra-launcher-core",
     "crates/veyra-launcher",
     "crates/veyra-shell-core",
+    "crates/veyra-shell",
     "crates/veyra-settings",
 ]
 
