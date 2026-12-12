@@ -28,6 +28,10 @@
 
 These are initial upstream choices. Veyra may replace or configure them as the project matures.
 
+## Visual design
+
+See [DESIGN.md](DESIGN.md) for Veyra's macOS-inspired visual direction, including the top panel, bottom dock, theme, accessibility and performance constraints. These are design goals, not implemented features yet.
+
 ## Memory policy
 
 The long-term design target is an idle desktop below 1 GiB RAM. This must be validated with a defined test procedure, including the machine, kernel, services, display resolution and measurement method. Report both used memory and available memory; Linux uses otherwise-free RAM for cache.
