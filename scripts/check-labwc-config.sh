@@ -23,5 +23,27 @@ for relative_path, expected_root in checks:
             f"{relative_path}: expected root <{expected_root}>, found <{actual_root}>"
         )
 
-print("labwc XML syntax and root-element checks passed.")
+rc_tree = ET.parse(root / "config/labwc/rc.xml").getroot()
+desktops = rc_tree.find("desktops")
+if desktops is None or desktops.get("number") != "4":
+    raise SystemExit("rc.xml: expected four configured workspaces")
+
+names = [node.text for node in desktops.findall("./names/name")]
+if names != ["Home", "Work", "Study", "Extra"]:
+    raise SystemExit(f"rc.xml: unexpected workspace names: {names}")
+
+bindings = {
+    keybind.get("key"): [
+        (action.get("name"), action.get("to"), action.get("follow"))
+        for action in keybind.findall("action")
+    ]
+    for keybind in rc_tree.findall("./keyboard/keybind")
+}
+for index in range(1, 5):
+    if ("GoToDesktop", str(index), None) not in bindings.get(f"W-{index}", []):
+        raise SystemExit(f"rc.xml: missing Super+{index} workspace switch binding")
+    if ("SendToDesktop", str(index), "no") not in bindings.get(f"W-S-{index}", []):
+        raise SystemExit(f"rc.xml: missing Super+Shift+{index} window move binding")
+
+print("labwc XML syntax, root elements and workspace shortcut checks passed.")
 PY
