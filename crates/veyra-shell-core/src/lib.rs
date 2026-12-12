@@ -77,9 +77,9 @@ impl Default for DockConfig {
 
 /// Parse the user's dock pin list.
 ///
-/// Each non-comment line contains a desktop file ID and a display label
-/// separated by a vertical bar. Invalid lines are ignored so one bad entry
-/// cannot prevent the desktop from starting.
+/// Each non-comment line contains a supported desktop file ID and a display
+/// label separated by a vertical bar. Unsupported IDs and malformed lines
+/// are ignored so one bad entry cannot prevent the desktop from starting.
 pub fn parse_dock_pins(contents: &str) -> Vec<DockItem> {
     contents
         .lines()
