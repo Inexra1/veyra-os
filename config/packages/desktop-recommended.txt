@@ -4,6 +4,7 @@
 
 # Network connectivity
 network-manager
+network-manager-gnome
 
 # Audio
 pipewire
