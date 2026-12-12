@@ -216,10 +216,14 @@ fn build_window(application: &Application) {
             "custom" => MotionProfile::Custom,
             _ => MotionProfile::Subtle,
         };
-        let reduce_motion = settings_for_profile.borrow().reduce_motion;
-        let mut next = MotionSettings::for_profile(selected);
-        next.reduce_motion = reduce_motion;
-        *settings_for_profile.borrow_mut() = next;
+        if selected == MotionProfile::Custom {
+            settings_for_profile.borrow_mut().mark_custom();
+        } else {
+            let reduce_motion = settings_for_profile.borrow().reduce_motion;
+            let mut next = MotionSettings::for_profile(selected);
+            next.reduce_motion = reduce_motion;
+            *settings_for_profile.borrow_mut() = next;
+        }
         save_settings(&settings_for_profile.borrow());
         window_for_profile.close();
         build_window(&app_for_profile);
