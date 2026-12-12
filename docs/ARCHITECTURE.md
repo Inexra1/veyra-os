@@ -18,6 +18,7 @@
 - greetd provides the login/session handoff.
 - `veyra-session` sets the Wayland/XDG desktop identity and then executes labwc; it preserves the user session bus supplied by the login stack.
 - GTK4 with Relm4 is the preferred toolkit for suitable Rust graphical applications.
+- Rust is the primary language for Veyra-specific applications and core logic. C is used selectively behind narrow C ABIs when mature Linux/GLib interfaces are already provided in C; new C code must have a concrete integration benefit.
 
 ## Initial desktop utilities
 
