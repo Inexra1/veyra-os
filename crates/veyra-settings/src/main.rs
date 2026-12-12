@@ -210,14 +210,16 @@ fn build_window(application: &Application) {
         let Some(id) = combo.active_id() else {
             return;
         };
-        settings_for_profile.borrow_mut().profile = match id.as_str() {
+        let selected = match id.as_str() {
             "balanced" => MotionProfile::Balanced,
             "expressive" => MotionProfile::Expressive,
             "custom" => MotionProfile::Custom,
             _ => MotionProfile::Subtle,
         };
-        *settings_for_profile.borrow_mut() =
-            MotionSettings::for_profile(settings_for_profile.borrow().profile);
+        let reduce_motion = settings_for_profile.borrow().reduce_motion;
+        let mut next = MotionSettings::for_profile(selected);
+        next.reduce_motion = reduce_motion;
+        *settings_for_profile.borrow_mut() = next;
         save_settings(&settings_for_profile.borrow());
         window_for_profile.close();
         build_window(&app_for_profile);
