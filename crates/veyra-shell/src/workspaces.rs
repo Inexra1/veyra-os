@@ -173,7 +173,6 @@ pub fn spawn_workspace_monitor(
         })
 }
 
-
 struct WorkspaceActivator {
     workspaces: HashMap<ObjectId, (ExtWorkspaceHandleV1, String)>,
 }
@@ -200,7 +199,9 @@ impl Dispatch<ExtWorkspaceManagerV1, ()> for WorkspaceActivator {
         _qh: &QueueHandle<Self>,
     ) {
         if let ext_workspace_manager_v1::Event::Workspace { workspace } = event {
-            state.workspaces.insert(workspace.id(), (workspace, String::new()));
+            state
+                .workspaces
+                .insert(workspace.id(), (workspace, String::new()));
         }
     }
 }
