@@ -8,6 +8,7 @@ network-manager-gnome
 
 # Audio
 pipewire
+pipewire-bin
 pipewire-pulse
 wireplumber
 pavucontrol
