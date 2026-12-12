@@ -1,0 +1,25 @@
+#!/bin/sh
+set -eu
+
+repo_root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+
+for app in veyra-panel veyra-dock; do
+    if ! grep -q "$app" "$repo_root/config/labwc/autostart"; then
+        echo "missing autostart entry for $app" >&2
+        exit 1
+    fi
+done
+
+for desktop_file in org.veyra.Panel.desktop org.veyra.Dock.desktop; do
+    if [ ! -s "$repo_root/data/applications/$desktop_file" ]; then
+        echo "missing desktop entry: $desktop_file" >&2
+        exit 1
+    fi
+done
+
+if ! grep -q '^libgtk4-layer-shell0$' "$repo_root/config/packages/desktop-base.txt"; then
+    echo "GTK4 layer-shell runtime dependency is missing from desktop-base.txt" >&2
+    exit 1
+fi
+
+echo "Veyra panel and dock integration manifest checks passed."
