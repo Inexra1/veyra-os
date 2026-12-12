@@ -3,6 +3,7 @@ resolver = "2"
 members = [
     "crates/veyra-info",
     "crates/veyra-settings-core",
+    "crates/veyra-launcher-core",
 ]
 
 [workspace.package]
