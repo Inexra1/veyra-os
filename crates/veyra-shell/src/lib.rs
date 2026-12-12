@@ -53,6 +53,7 @@ pub fn install_shell_css() {
 .veyra-surface { background: #182131; color: #f3f6fb; border: 1px solid #34445d; }
 .veyra-button { background: transparent; color: #f3f6fb; border: 0; border-radius: 9px; padding: 6px 12px; }
 .veyra-button:hover { background: #2b3a50; }
+.veyra-workspace-active { background: #30425c; color: #91bdff; font-weight: 700; }
 .veyra-muted { color: #b8c5d8; }
 .veyra-mark { color: #82b4ff; font-weight: 800; }
 .veyra-dock-item { background: #202d40; color: #f3f6fb; border: 1px solid #3a4b64; border-radius: 13px; padding: 8px 10px; min-width: 66px; }
