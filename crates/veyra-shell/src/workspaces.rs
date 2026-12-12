@@ -6,7 +6,7 @@ use std::thread;
 use wayland_client::backend::ObjectId;
 use wayland_client::globals::{registry_queue_init, GlobalListContents};
 use wayland_client::protocol::wl_registry;
-use wayland_client::{Connection, Dispatch, Proxy, QueueHandle};
+use wayland_client::{Connection, Dispatch, Proxy, QueueHandle, WEnum};
 use wayland_protocols::ext::workspace::v1::client::{
     ext_workspace_group_handle_v1::{self, ExtWorkspaceGroupHandleV1},
     ext_workspace_handle_v1::{self, ExtWorkspaceHandleV1, State},
@@ -108,7 +108,10 @@ impl Dispatch<ExtWorkspaceHandleV1, ()> for WorkspaceMonitor {
             }
             ext_workspace_handle_v1::Event::State { state: flags } => {
                 if let Some(workspace) = state.workspaces.get_mut(&id) {
-                    workspace.active = flags.contains(State::Active);
+                    workspace.active = match flags {
+                        WEnum::Value(flags) => flags.contains(State::Active),
+                        _ => false,
+                    };
                 }
             }
             ext_workspace_handle_v1::Event::Removed => {
@@ -242,7 +245,7 @@ pub fn activate_workspace(name: &str) -> bool {
         return false;
     };
     let handle = queue.handle();
-    let Ok(manager) = globals.bind::<ExtWorkspaceManagerV1, _, _>(&handle, 1..=1, ()) else {
+    let Ok(_manager) = globals.bind::<ExtWorkspaceManagerV1, _, _>(&handle, 1..=1, ()) else {
         return false;
     };
 
@@ -260,12 +263,10 @@ pub fn activate_workspace(name: &str) -> bool {
         .map(|(workspace, _)| workspace.clone());
 
     let Some(target) = target else {
-        manager.destroy();
         return false;
     };
 
     target.activate();
     let result = connection.flush().is_ok();
-    manager.destroy();
     result
 }
