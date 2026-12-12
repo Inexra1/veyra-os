@@ -1,45 +1,36 @@
-# Veyra application launcher foundation
+# Veyra application launcher
 
-## Responsibilities
-
-The launcher is intended to provide a fast searchable view of installed graphical applications. This first foundation separates responsibilities:
-
-- Rust owns application records, search, ranking and future keyboard-navigation state.
-- A small C bridge uses GLib's `GAppInfo` API to enumerate visible desktop applications and request launches.
-- The C bridge does not implement search, UI layout, settings or a background service.
-- The launcher reads the current desktop application database; it does not maintain a second package database.
+The launcher is a native GTK4 graphical application backed by the Rust
+application catalog and its small GLib/GIO C bridge.
 
 ## Current implementation
 
-The `veyra-launcher-core` crate provides:
+- Opens a searchable graphical application list.
+- Discovers visible desktop applications through the desktop application
+  database rather than maintaining a hard-coded list.
+- Supports case-insensitive multi-word search.
+- Activates a row to launch its exact desktop application ID.
+- Uses a simple Veyra geometric placeholder mark instead of copying existing
+  application logos, icons, or registered app artwork.
 
-- Discovery of applications visible through GLib's desktop application API.
-- Rust-owned copies of desktop ID, display name and executable metadata.
-- Case-insensitive search across name, desktop ID and executable.
-- Multi-word matching and deterministic ranking.
-- Launch requests by exact desktop-file ID through GLib.
+## Design and identity
 
-The C bridge is deliberately narrow. Rust callers interact through the safe `AppCatalog` wrapper rather than calling raw C functions themselves.
-
-## Security and reliability boundaries
-
-- Launch requests use GLib's desktop application metadata, not a shell command assembled from search text.
-- Search input is never executed.
-- Desktop files and their launch metadata are supplied by installed applications and should be treated as system data.
-- The bridge reports whether GLib accepted the launch request; it does not claim that the application completed startup successfully.
-- The launcher runs as the logged-in standard user, never as root.
-
-## Not implemented yet
-
-- Graphical launcher window or panel integration.
-- Keyboard navigation, categories, favorites and recent applications.
-- Live refresh after application install/remove events.
-- User-pinned shortcuts and persistence.
-- Icon rendering and accessibility review.
-- End-to-end testing in a running Wayland session.
+Veyra's own icon family will be designed as original geometric symbols with a
+consistent grid, stroke weight, corner language, and palette. The launcher
+must not bundle third-party application logos or reuse recognizable artwork
+from existing registered applications. App names may still be displayed as
+plain text so users can identify software they installed.
 
 ## Build requirements
 
-The C bridge requires a C compiler, `pkg-config` and the GLib/GIO development package. On Debian-based systems these are provided by `gcc`, `pkg-config` and `libglib2.0-dev`.
+The launcher uses GTK4 and the existing veyra-launcher-core crate. On Debian,
+the development environment needs the GTK4 development package and pkg-config
+in addition to the GLib/GIO development dependencies.
 
-CI compiles the bridge with strict C warnings and runs its null-input checks, then builds and tests the Rust workspace.
+## Not implemented yet
+
+This is an initial window prototype, not a finished shell component. Favorites,
+categories, original finished icon artwork, keyboard navigation polish,
+accessibility review, live catalog refresh, packaging, and testing in a real
+labwc Wayland session remain future work. The prototype has not yet been
+measured for RAM or startup time on the target low-end laptop.
