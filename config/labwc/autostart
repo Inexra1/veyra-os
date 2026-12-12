@@ -5,3 +5,11 @@
 if command -v mako >/dev/null 2>&1; then
     mako &
 fi
+
+if command -v veyra-panel >/dev/null 2>&1; then
+    veyra-panel &
+fi
+
+if command -v veyra-dock >/dev/null 2>&1; then
+    veyra-dock &
+fi
