@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Veyra Settings
+Comment=Configure Veyra appearance and motion preferences
+Exec=veyra-settings
+Icon=preferences-system-symbolic
+Terminal=false
+Categories=Settings;DesktopSettings;
+StartupNotify=true
