@@ -26,9 +26,7 @@ fn network_label() -> String {
             continue;
         }
         found_interface = true;
-        if read_text(&format!("/sys/class/net/{name}/operstate")).as_deref()
-            == Some("up")
-        {
+        if read_text(&format!("/sys/class/net/{name}/operstate")).as_deref() == Some("up") {
             return format!("Network {name}");
         }
     }
