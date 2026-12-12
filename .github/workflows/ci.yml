@@ -23,7 +23,8 @@ jobs:
           for script in scripts/*.sh; do sh -n "$script"; done
           sh scripts/check-package-manifests.sh
           sh scripts/check-labwc-config.sh
-          sh scripts/check-greetd-config.sh\n          sh scripts/check-shell-apps.sh
+          sh scripts/check-greetd-config.sh
+          sh scripts/check-shell-apps.sh
           sh -n scripts/veyra-session
           sh scripts/test-veyra-session.sh
 
