@@ -27,6 +27,17 @@ jobs:
           sh -n scripts/veyra-session
           sh scripts/test-veyra-session.sh
 
+      - name: Install C integration dependencies
+        run: sudo apt-get update && sudo apt-get install --yes gcc pkg-config libglib2.0-dev
+
+      - name: Check launcher C bridge
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror -Wpedantic $(pkg-config --cflags gio-2.0) \\
+            crates/veyra-launcher-core/c/app_catalog.c \\
+            crates/veyra-launcher-core/tests/app_catalog_c_test.c \\
+            -o /tmp/veyra-app-catalog-test $(pkg-config --libs gio-2.0)
+          /tmp/veyra-app-catalog-test
+
       - name: Install stable Rust
         run: |
           rustup toolchain install stable --profile minimal --component rustfmt --component clippy
