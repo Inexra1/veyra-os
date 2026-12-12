@@ -10,7 +10,9 @@ pub struct SystemStatus {
 }
 
 fn read_text(path: &str) -> Option<String> {
-    fs::read_to_string(path).ok().map(|value| value.trim().to_owned())
+    fs::read_to_string(path)
+        .ok()
+        .map(|value| value.trim().to_owned())
 }
 
 fn network_label() -> String {
@@ -24,7 +26,9 @@ fn network_label() -> String {
             continue;
         }
         found_interface = true;
-        if read_text(&format!("/sys/class/net/{name}/operstate")).as_deref() == Some("up") {
+        if read_text(&format!("/sys/class/net/{name}/operstate")).as_deref()
+            == Some("up")
+        {
             return format!("Network {name}");
         }
     }
@@ -89,17 +93,7 @@ fn audio_label() -> String {
     if !output.status.success() {
         return "Audio —".to_owned();
     }
-    let value = String::from_utf8_lossy(&output.stdout);
-    let volume = value
-        .split_whitespace()
-        .find_map(|part| part.parse::<f32>().ok())
-        .map(|level| format!("{}%", (level * 100.0).round() as u8));
-    if value.contains("[MUTED]") {
-        "Audio muted".to_owned()
-    } else {
-        volume.map(|level| format!("Audio {level}"))
-            .unwrap_or_else(|| "Audio —".to_owned())
-    }
+    format_audio(&String::from_utf8_lossy(&output.stdout))
 }
 
 /// Read a compact snapshot. Call infrequently (the panel uses a 5-second interval).
@@ -127,7 +121,10 @@ mod tests {
 
     #[test]
     fn battery_level_includes_charging_state() {
-        assert_eq!(format_battery(Some(82), "Charging"), "Battery 82% · Charging");
+        assert_eq!(
+            format_battery(Some(82), "Charging"),
+            "Battery 82% · Charging"
+        );
     }
 
     #[test]
