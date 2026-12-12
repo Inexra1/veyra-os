@@ -1,7 +1,7 @@
 use gtk::prelude::*;
 use gtk::{
-    Application, ApplicationWindow, Box as GtkBox, Button, Grid, Label,
-    Orientation, ProgressBar, ResponseType,
+    Application, ApplicationWindow, Box as GtkBox, Button, Grid, Label, Orientation,
+    ProgressBar, ResponseType,
 };
 use std::cell::Cell;
 use std::fs;
