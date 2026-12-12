@@ -69,8 +69,10 @@ fn build_panel(app: &Application) {
     settings.connect_clicked(|_| launch("veyra-settings"));
     bar.append(&settings);
 
-    let network = Label::new(Some("Network —"));
-    network.add_css_class("veyra-muted");
+    let network = Button::with_label("Network —");
+    network.add_css_class("veyra-button");
+    network.set_tooltip_text(Some("Open network settings"));
+    network.connect_clicked(|_| launch("nm-connection-editor"));
     bar.append(&network);
 
     let audio = Button::with_label("Audio —");
@@ -125,7 +127,7 @@ fn build_panel(app: &Application) {
     let battery_for_tick = battery.clone();
     gtk::glib::timeout_add_seconds_local(5, move || {
         let status = read_system_status();
-        network_for_tick.set_text(&status.network);
+        network_for_tick.set_label(&status.network);
         audio_for_tick.set_label(&status.audio);
         battery_for_tick.set_text(&status.battery);
         gtk::glib::ControlFlow::Continue
