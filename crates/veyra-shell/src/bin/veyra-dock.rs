@@ -5,7 +5,8 @@ use std::path::PathBuf;
 use std::sync::mpsc;
 use std::time::Duration;
 use veyra_shell::{
-    configure_dock, install_shell_css, launch, shell_window, spawn_toplevel_monitor, RunningWindow,
+    activate_application, configure_dock, install_shell_css, launch, shell_window,
+    spawn_toplevel_monitor, RunningWindow,
 };
 use veyra_shell_core::{parse_dock_pins, running_dock_entries, visible_dock_items, DockItem};
 
@@ -104,7 +105,16 @@ fn render_items(dock: &GtkBox, pinned: &[DockItem], windows: &[RunningWindow]) {
         content.append(&caption);
         button.set_child(Some(&content));
         let command = command.to_owned();
+        let app_id = wayland_app_id_for_dock_entry(&item.desktop_id).map(str::to_owned);
+        let is_running = item.running;
         button.connect_clicked(move |_| {
+            if is_running {
+                if let Some(app_id) = app_id.as_deref() {
+                    if activate_application(app_id) {
+                        return;
+                    }
+                }
+            }
             if !command.is_empty() {
                 launch(&command);
             }
