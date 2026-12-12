@@ -28,3 +28,13 @@ For a system-wide default, install these files into `/etc/xdg/labwc/` with appro
 ## Validation status
 
 GitHub Actions checks XML syntax and expected root elements. This does not prove the configuration works in a live Wayland session. Startup, shortcuts, menu actions, notifications and clean session exit still require testing on a Debian machine or virtual machine.
+
+
+## Workspaces
+
+Veyra configures four named labwc workspaces: Home, Work, Study and Extra.
+
+- `Super+1` through `Super+4`: switch to the corresponding workspace.
+- `Super+Shift+1` through `Super+Shift+4`: move the focused window to that workspace without switching.
+
+These are compositor-native labwc actions, not a custom IPC mechanism. The panel's current workspace text is still a placeholder; live workspace-state display and clickable workspace controls require a Wayland protocol integration and remain future work.
