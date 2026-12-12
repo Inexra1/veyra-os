@@ -14,7 +14,8 @@ These files are package manifests, not installer scripts. Do not pipe them into 
 - `foot`: terminal emulator
 - `pcmanfm`: file manager
 - `mako`: notification daemon
-- `dbus-user-session`: per-user D-Bus session integration
+- `dbus-user-session`: per-user D-Bus session integration.
+- `libgtk4-layer-shell0`: Wayland layer-shell runtime used by Veyra's top panel and dock.
 
 ## Recommended daily-use additions
 
