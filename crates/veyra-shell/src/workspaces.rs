@@ -267,6 +267,5 @@ pub fn activate_workspace(name: &str) -> bool {
     };
 
     target.activate();
-    let result = connection.flush().is_ok();
-    result
+    connection.flush().is_ok()
 }
