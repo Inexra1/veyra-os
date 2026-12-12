@@ -239,7 +239,6 @@ missing-label.desktop|",
         assert_eq!(wayland_app_id_for_dock_entry("unknown.desktop"), None);
     }
 
-
     #[test]
     fn running_dock_entries_only_marks_matching_pinned_apps() {
         let pinned = parse_dock_pins(
