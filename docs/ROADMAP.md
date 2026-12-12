@@ -32,7 +32,7 @@ This roadmap describes intended work, not completed features. Items are complete
 ## Milestone 3 — Veyra desktop applications
 
 - [x] Implement initial GTK4 Wayland layer-shell top panel and bottom dock windows
-- [x] Add panel sections and dock state/ordering model
+- [x] Add panel sections, dock state/ordering model and per-user dock pin configuration
 - [x] Build an initial GTK4 graphical application launcher window
 - [x] Add Rust launcher core with GLib/GIO C discovery and launch bridge
 - [x] Build an initial GTK4 Appearance & Motion settings application
