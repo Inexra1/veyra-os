@@ -254,6 +254,23 @@ mod tests {
     }
 
     #[test]
+    fn settings_round_trip_through_toml() {
+        let mut settings = MotionSettings::for_profile(MotionProfile::Balanced);
+        settings.reduce_motion = true;
+        let encoded = toml::to_string(&settings).expect("settings should serialize");
+        let decoded: MotionSettings =
+            toml::from_str(&encoded).expect("settings should deserialize");
+        assert_eq!(decoded, settings);
+    }
+
+    #[test]
+    fn missing_toml_fields_use_safe_defaults() {
+        let decoded: MotionSettings =
+            toml::from_str("profile = \"Subtle\"").expect("partial settings should load");
+        assert_eq!(decoded, MotionSettings::default());
+    }
+
+    #[test]
     fn effect_guidance_covers_high_cost_blur_and_wallpaper() {
         assert!(EFFECT_INFO.iter().any(|item| {
             item.name == "Background blur" && item.performance == PerformanceCost::High
