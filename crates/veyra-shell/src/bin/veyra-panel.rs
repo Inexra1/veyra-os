@@ -29,7 +29,7 @@ fn build_panel(app: &Application) {
     brand.connect_clicked(|_| launch("veyra-launcher"));
     bar.append(&brand);
 
-    let workspace = Label::new(Some("Workspace 1"));
+    let workspace = Label::new(Some("4 Workspaces"));
     workspace.add_css_class("veyra-muted");
     workspace.set_margin_start(12);
     bar.append(&workspace);
