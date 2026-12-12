@@ -27,8 +27,8 @@ jobs:
           sh -n scripts/veyra-session
           sh scripts/test-veyra-session.sh
 
-      - name: Install C integration dependencies
-        run: sudo apt-get update && sudo apt-get install --yes gcc pkg-config libglib2.0-dev
+      - name: Install desktop development dependencies
+        run: sudo apt-get update && sudo apt-get install --yes gcc pkg-config libglib2.0-dev libgtk-4-dev
 
       - name: Check launcher C bridge
         run: |
