@@ -1,7 +1,7 @@
 use gtk::prelude::*;
+use gtk::{Application, Box as GtkBox, Button, Label, Orientation};
 use std::fs;
 use std::path::PathBuf;
-use gtk::{Application, Box as GtkBox, Button, Label, Orientation};
 use veyra_shell::{configure_dock, install_shell_css, launch, shell_window};
 use veyra_shell_core::{parse_dock_pins, visible_dock_items};
 
@@ -14,7 +14,6 @@ fn main() {
     app.connect_activate(build_dock);
     app.run();
 }
-
 
 fn user_pin_file() -> Option<PathBuf> {
     let config_root = std::env::var_os("XDG_CONFIG_HOME")
