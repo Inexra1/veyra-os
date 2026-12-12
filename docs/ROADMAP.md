@@ -31,7 +31,8 @@ This roadmap describes intended work, not completed features. Items are complete
 ## Milestone 3 — Veyra desktop applications
 
 - [ ] Prototype a small Rust panel
-- [ ] Build an application launcher
+- [ ] Build a graphical application launcher
+- [x] Add Rust launcher core with GLib/GIO C discovery and launch bridge
 - [ ] Build a settings application
 - [x] Create a dependency-light Rust settings model with motion presets and Reduce Motion override
 - [ ] Connect settings controls to real compositor and desktop behaviour
