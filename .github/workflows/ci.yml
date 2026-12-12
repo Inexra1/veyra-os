@@ -32,9 +32,9 @@ jobs:
 
       - name: Check launcher C bridge
         run: |
-          cc -std=c11 -Wall -Wextra -Werror -Wpedantic $(pkg-config --cflags gio-2.0) \\
-            crates/veyra-launcher-core/c/app_catalog.c \\
-            crates/veyra-launcher-core/tests/app_catalog_c_test.c \\
+          cc -std=c11 -Wall -Wextra -Werror -Wpedantic $(pkg-config --cflags gio-2.0) \
+            crates/veyra-launcher-core/c/app_catalog.c \
+            crates/veyra-launcher-core/tests/app_catalog_c_test.c \
             -o /tmp/veyra-app-catalog-test $(pkg-config --libs gio-2.0)
           /tmp/veyra-app-catalog-test
 
