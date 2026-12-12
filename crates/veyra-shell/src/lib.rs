@@ -1,5 +1,8 @@
 //! Shared GTK4 and Wayland layer-shell helpers for Veyra's panel and dock.
 
+pub mod toplevels;
+pub use toplevels::{spawn_toplevel_monitor, RunningWindow};
+
 use gtk::prelude::*;
 use gtk::{gdk::Display, Application, ApplicationWindow, CssProvider};
 use std::process::Command;
