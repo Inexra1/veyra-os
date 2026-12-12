@@ -1,7 +1,7 @@
 //! Shared GTK4 and Wayland layer-shell helpers for Veyra's panel and dock.
 
 use gtk::prelude::*;
-use gtk::{Application, ApplicationWindow, CssProvider, Display, StyleContext};
+use gtk::{gdk::Display, Application, ApplicationWindow, CssProvider};
 use std::process::Command;
 
 unsafe extern "C" {
@@ -53,7 +53,7 @@ pub fn install_shell_css() {
 .veyra-dock-glyph { color: #91bdff; font-size: 22px; font-weight: 700; }
 .veyra-dock-label { color: #e4ebf5; font-size: 10px; }"#,
     );
-    StyleContext::add_provider_for_display(
+    gtk::style_context_add_provider_for_display(
         &display,
         &provider,
         gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
