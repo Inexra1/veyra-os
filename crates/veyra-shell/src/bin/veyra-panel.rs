@@ -43,7 +43,10 @@ fn build_panel(app: &Application) {
         let switch = Button::with_label(workspace_name);
         switch.add_css_class("veyra-button");
         switch.connect_clicked(move |_| {
-            let _ = activate_workspace(workspace_name);
+            let workspace_name = workspace_name.to_owned();
+            std::thread::spawn(move || {
+                let _ = activate_workspace(&workspace_name);
+            });
         });
         bar.append(&switch);
     }
