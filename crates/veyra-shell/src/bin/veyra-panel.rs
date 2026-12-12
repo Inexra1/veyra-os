@@ -15,7 +15,7 @@ fn main() {
 fn build_panel(app: &Application) {
     install_shell_css();
 
-    let window = shell_window(app, "Veyra Panel", APP_ID, 1200, 38);
+    let window = shell_window(app, "Veyra Panel", 1200, 38);
     configure_panel(&window);
 
     let bar = GtkBox::new(Orientation::Horizontal, 10);
