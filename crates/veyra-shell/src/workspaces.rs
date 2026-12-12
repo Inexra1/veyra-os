@@ -20,14 +20,15 @@ pub struct WorkspaceSnapshot {
     pub active: bool,
 }
 
-#[derive(Default)]
 struct WorkspaceData {
+    proxy: ExtWorkspaceHandleV1,
     name: String,
     active: bool,
 }
 
 struct WorkspaceMonitor {
     workspaces: HashMap<ObjectId, WorkspaceData>,
+    groups: HashMap<ObjectId, ExtWorkspaceGroupHandleV1>,
     sender: Sender<Vec<WorkspaceSnapshot>>,
 }
 
@@ -72,10 +73,17 @@ impl Dispatch<ExtWorkspaceManagerV1, ()> for WorkspaceMonitor {
             ext_workspace_manager_v1::Event::Workspace { workspace } => {
                 state
                     .workspaces
-                    .insert(workspace.id(), WorkspaceData::default());
+                    .insert(
+                        workspace.id(),
+                        WorkspaceData {
+                            proxy: workspace,
+                            name: String::new(),
+                            active: false,
+                        },
+                    );
             }
             ext_workspace_manager_v1::Event::WorkspaceGroup { workspace_group } => {
-                let _ = workspace_group;
+                state.groups.insert(workspace_group.id(), workspace_group);
             }
             ext_workspace_manager_v1::Event::Done => state.publish(),
             ext_workspace_manager_v1::Event::Finished => {}
@@ -119,11 +127,15 @@ impl Dispatch<ExtWorkspaceGroupHandleV1, ()> for WorkspaceMonitor {
     fn event(
         _state: &mut Self,
         _proxy: &ExtWorkspaceGroupHandleV1,
-        _event: ext_workspace_group_handle_v1::Event,
+        event: ext_workspace_group_handle_v1::Event,
         _data: &(),
         _conn: &Connection,
         _qh: &QueueHandle<Self>,
     ) {
+        if let ext_workspace_group_handle_v1::Event::Removed = event {
+            proxy.destroy();
+            state.groups.remove(&proxy.id());
+        }
     }
 }
 
@@ -153,6 +165,7 @@ pub fn spawn_workspace_monitor(
 
             let mut state = WorkspaceMonitor {
                 workspaces: HashMap::new(),
+                groups: HashMap::new(),
                 sender,
             };
             if queue.roundtrip(&mut state).is_err() {
