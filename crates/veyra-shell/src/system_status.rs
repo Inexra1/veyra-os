@@ -35,6 +35,14 @@ fn network_label() -> String {
     }
 }
 
+fn format_battery(capacity: Option<u8>, status: &str) -> String {
+    match capacity {
+        Some(level) if !status.is_empty() => format!("Battery {level}% · {status}"),
+        Some(level) => format!("Battery {level}%"),
+        None => "Battery —".to_owned(),
+    }
+}
+
 fn battery_label() -> String {
     let Ok(entries) = fs::read_dir("/sys/class/power_supply") else {
         return "Battery —".to_owned();
@@ -52,13 +60,23 @@ fn battery_label() -> String {
             .unwrap_or_default()
             .trim()
             .to_owned();
-        return match capacity {
-            Some(level) if !status.is_empty() => format!("Battery {level}% · {status}"),
-            Some(level) => format!("Battery {level}%"),
-            None => "Battery —".to_owned(),
-        };
+        return format_battery(capacity, &status);
     }
     "Battery —".to_owned()
+}
+
+fn format_audio(value: &str) -> String {
+    let volume = value
+        .split_whitespace()
+        .find_map(|part| part.parse::<f32>().ok())
+        .map(|level| format!("{}%", (level * 100.0).round() as u8));
+    if value.contains("[MUTED]") {
+        "Audio muted".to_owned()
+    } else {
+        volume
+            .map(|level| format!("Audio {level}"))
+            .unwrap_or_else(|| "Audio —".to_owned())
+    }
 }
 
 fn audio_label() -> String {
@@ -95,15 +113,25 @@ pub fn read_system_status() -> SystemStatus {
 
 #[cfg(test)]
 mod tests {
+    use super::{format_audio, format_battery};
+
     #[test]
-    fn audio_muted_state_is_recognized() {
-        let output = "Volume: 0.45 [MUTED]";
-        assert!(output.contains("[MUTED]"));
+    fn audio_muted_state_is_reported() {
+        assert_eq!(format_audio("Volume: 0.45 [MUTED]"), "Audio muted");
     }
 
     #[test]
-    fn volume_is_formatted_as_percentage() {
-        let level = 0.65_f32;
-        assert_eq!(format!("{}%", (level * 100.0).round() as u8), "65%");
+    fn audio_volume_is_formatted_as_percentage() {
+        assert_eq!(format_audio("Volume: 0.65"), "Audio 65%");
+    }
+
+    #[test]
+    fn battery_level_includes_charging_state() {
+        assert_eq!(format_battery(Some(82), "Charging"), "Battery 82% · Charging");
+    }
+
+    #[test]
+    fn missing_battery_level_is_safe() {
+        assert_eq!(format_battery(None, ""), "Battery —");
     }
 }
