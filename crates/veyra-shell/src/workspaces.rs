@@ -172,3 +172,99 @@ pub fn spawn_workspace_monitor(
             while queue.blocking_dispatch(&mut state).is_ok() {}
         })
 }
+
+
+struct WorkspaceActivator {
+    workspaces: HashMap<ObjectId, (ExtWorkspaceHandleV1, String)>,
+}
+
+impl Dispatch<wl_registry::WlRegistry, GlobalListContents> for WorkspaceActivator {
+    fn event(
+        _state: &mut Self,
+        _proxy: &wl_registry::WlRegistry,
+        _event: wl_registry::Event,
+        _data: &GlobalListContents,
+        _conn: &Connection,
+        _qh: &QueueHandle<Self>,
+    ) {
+    }
+}
+
+impl Dispatch<ExtWorkspaceManagerV1, ()> for WorkspaceActivator {
+    fn event(
+        state: &mut Self,
+        _proxy: &ExtWorkspaceManagerV1,
+        event: ext_workspace_manager_v1::Event,
+        _data: &(),
+        _conn: &Connection,
+        _qh: &QueueHandle<Self>,
+    ) {
+        if let ext_workspace_manager_v1::Event::Workspace { workspace } = event {
+            state.workspaces.insert(workspace.id(), (workspace, String::new()));
+        }
+    }
+}
+
+impl Dispatch<ExtWorkspaceHandleV1, ()> for WorkspaceActivator {
+    fn event(
+        state: &mut Self,
+        proxy: &ExtWorkspaceHandleV1,
+        event: ext_workspace_handle_v1::Event,
+        _data: &(),
+        _conn: &Connection,
+        _qh: &QueueHandle<Self>,
+    ) {
+        match event {
+            ext_workspace_handle_v1::Event::Name { name } => {
+                if let Some((_, current_name)) = state.workspaces.get_mut(&proxy.id()) {
+                    *current_name = name;
+                }
+            }
+            ext_workspace_handle_v1::Event::Removed => {
+                proxy.destroy();
+                state.workspaces.remove(&proxy.id());
+            }
+            _ => {}
+        }
+    }
+}
+
+/// Ask the compositor to activate a workspace by its visible name.
+///
+/// The protocol is request-based: a compositor may decline or ignore the
+/// request, so success means only that the request was sent successfully.
+pub fn activate_workspace(name: &str) -> bool {
+    let Ok(connection) = Connection::connect_to_env() else {
+        return false;
+    };
+    let Ok((globals, mut queue)) = registry_queue_init::<WorkspaceActivator>(&connection) else {
+        return false;
+    };
+    let handle = queue.handle();
+    let Ok(manager) = globals.bind::<ExtWorkspaceManagerV1, _, _>(&handle, 1..=1, ()) else {
+        return false;
+    };
+
+    let mut state = WorkspaceActivator {
+        workspaces: HashMap::new(),
+    };
+    if queue.roundtrip(&mut state).is_err() {
+        return false;
+    }
+
+    let target = state
+        .workspaces
+        .values()
+        .find(|(_, workspace_name)| workspace_name == name)
+        .map(|(workspace, _)| workspace.clone());
+
+    let Some(target) = target else {
+        manager.destroy();
+        return false;
+    };
+
+    target.activate();
+    let result = connection.flush().is_ok();
+    manager.destroy();
+    result
+}
