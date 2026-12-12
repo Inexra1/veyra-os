@@ -8,7 +8,7 @@ use veyra_shell::{
     configure_dock, install_shell_css, launch, shell_window, spawn_toplevel_monitor, RunningWindow,
 };
 use veyra_shell_core::{
-    parse_dock_pins, visible_dock_items, wayland_app_id_for_dock_entry, DockItem,
+    parse_dock_pins, running_dock_entries, visible_dock_items, DockItem,
 };
 
 const DEFAULT_PINS: &str = include_str!("../../../../config/dock/default.conf");
@@ -76,20 +76,9 @@ fn render_items(dock: &GtkBox, pinned: &[DockItem], windows: &[RunningWindow]) {
         dock.remove(&child);
     }
 
-    let running: Vec<DockItem> = pinned
-        .iter()
-        .filter(|item| {
-            wayland_app_id_for_dock_entry(&item.desktop_id).is_some_and(|app_id| {
-                windows.iter().any(|window| window.app_id == app_id)
-            })
-        })
-        .cloned()
-        .map(|mut item| {
-            item.pinned = false;
-            item.running = true;
-            item
-        })
-        .collect();
+    let running_app_ids: Vec<String> =
+        windows.iter().map(|window| window.app_id.clone()).collect();
+    let running = running_dock_entries(pinned, &running_app_ids);
     let items = visible_dock_items(pinned, &running);
 
     for item in items {
