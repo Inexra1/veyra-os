@@ -75,7 +75,7 @@ fn save_dock_pins(pins: &[DockItem]) {
 
     let contents = pins
         .iter()
-        .map(|item| format!("{}|{}\\n", item.desktop_id, item.label))
+        .map(|item| format!("{}|{}\n", item.desktop_id, item.label))
         .collect::<String>();
     let temporary = path.with_extension("conf.tmp");
     if let Err(error) = fs::write(&temporary, contents) {
