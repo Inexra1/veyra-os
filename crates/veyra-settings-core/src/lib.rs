@@ -4,8 +4,10 @@
 //! desktop settings application can use it without pulling in GTK just to
 //! validate preferences or calculate the effective motion configuration.
 
+use serde::{Deserialize, Serialize};
+
 /// User-selected motion profile.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub enum MotionProfile {
     Subtle,
     Balanced,
@@ -51,6 +53,7 @@ pub struct EffectInfo {
 /// These are preferences only: this crate does not apply compositor settings
 /// or persist data to disk.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[serde(default)]
 pub struct MotionSettings {
     pub profile: MotionProfile,
     pub reduce_motion: bool,
