@@ -109,7 +109,6 @@ pub fn parse_dock_pins(contents: &str) -> Vec<DockItem> {
         .collect()
 }
 
-
 /// Map the initial dock desktop-file IDs to their Wayland application IDs.
 pub fn wayland_app_id_for_dock_entry(desktop_id: &str) -> Option<&'static str> {
     match desktop_id {
@@ -121,7 +120,6 @@ pub fn wayland_app_id_for_dock_entry(desktop_id: &str) -> Option<&'static str> {
     }
 }
 
-
 /// Build the subset of pinned dock entries that currently have a mapped
 /// Wayland window. The caller supplies application IDs from compositor events.
 pub fn running_dock_entries(pinned: &[DockItem], running_app_ids: &[String]) -> Vec<DockItem> {
@@ -129,7 +127,9 @@ pub fn running_dock_entries(pinned: &[DockItem], running_app_ids: &[String]) -> 
         .iter()
         .filter(|item| {
             wayland_app_id_for_dock_entry(&item.desktop_id).is_some_and(|app_id| {
-                running_app_ids.iter().any(|running_id| running_id == app_id)
+                running_app_ids
+                    .iter()
+                    .any(|running_id| running_id == app_id)
             })
         })
         .cloned()
@@ -168,9 +168,8 @@ pub fn visible_dock_items(pinned: &[DockItem], running: &[DockItem]) -> Vec<Dock
 #[cfg(test)]
 mod tests {
     use super::{
-        parse_dock_pins, running_dock_entries, visible_dock_items,
-        wayland_app_id_for_dock_entry, DockConfig, DockItem, DockPosition, PanelConfig,
-        PanelSection,
+        parse_dock_pins, running_dock_entries, visible_dock_items, wayland_app_id_for_dock_entry,
+        DockConfig, DockItem, DockPosition, PanelConfig, PanelSection,
     };
 
     fn item(id: &str, pinned: bool, running: bool) -> DockItem {
@@ -227,7 +226,6 @@ missing-label.desktop|",
         assert!(pins.iter().all(|entry| entry.pinned && !entry.running));
     }
 
-
     #[test]
     fn dock_entries_map_to_their_wayland_application_ids() {
         assert_eq!(
@@ -245,12 +243,12 @@ missing-label.desktop|",
     #[test]
     fn running_dock_entries_only_marks_matching_pinned_apps() {
         let pinned = parse_dock_pins(
-            "veyra-launcher.desktop|Apps\\nfoot.desktop|Terminal\\npcmanfm.desktop|Files",
+            "veyra-launcher.desktop|Apps
+foot.desktop|Terminal
+pcmanfm.desktop|Files",
         );
-        let running = running_dock_entries(
-            &pinned,
-            &["foot".to_owned(), "unrelated.app".to_owned()],
-        );
+        let running =
+            running_dock_entries(&pinned, &["foot".to_owned(), "unrelated.app".to_owned()]);
         assert_eq!(running.len(), 1);
         assert_eq!(running[0].desktop_id, "foot.desktop");
         assert!(!running[0].pinned);
