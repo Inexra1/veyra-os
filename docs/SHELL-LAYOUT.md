@@ -32,8 +32,13 @@ Wayland event monitors:
 - `veyra-panel`: a top-anchored Wayland layer surface with a Veyra brand/menu
   button, an active-workspace label, Home/Work/Study/Extra switch buttons,
   Applications and Settings shortcuts, and a local clock refreshed every
-  30 seconds. Workspace snapshots arrive on protocol events; the GTK timer
-  only drains the local channel and does not poll the compositor.
+  30 seconds. It also shows best-effort network, audio and battery status.
+  Network status is read from sysfs, battery status from power-supply sysfs,
+  and audio status from `wpctl`; a missing device or command displays a
+  neutral unavailable label. Network and audio controls open the respective
+  desktop settings tools when installed. System status is refreshed every
+  five seconds; workspace snapshots arrive on protocol events, and the GTK
+  timer only drains the local channel rather than polling the compositor.
 - `veyra-dock`: a centered bottom layer surface with pinned Apps, Files,
   Terminal and Settings launchers. It uses shell-core ordering logic and
   original geometric glyphs rather than copied application art. It listens
