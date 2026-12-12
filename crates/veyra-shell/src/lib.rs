@@ -24,12 +24,7 @@ pub fn configure_dock(window: &ApplicationWindow) {
 }
 
 /// Create a borderless GTK application window for a shell surface.
-pub fn shell_window(
-    app: &Application,
-    title: &str,
-    width: i32,
-    height: i32,
-) -> ApplicationWindow {
+pub fn shell_window(app: &Application, title: &str, width: i32, height: i32) -> ApplicationWindow {
     ApplicationWindow::builder()
         .application(app)
         .title(title)
