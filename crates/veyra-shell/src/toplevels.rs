@@ -9,12 +9,8 @@ use wayland_client::globals::{registry_queue_init, GlobalListContents};
 use wayland_client::protocol::wl_registry;
 use wayland_client::{Connection, Dispatch, QueueHandle};
 use wayland_protocols::ext::foreign_toplevel_list::v1::client::{
-    ext_foreign_toplevel_handle_v1::{
-        self, ExtForeignToplevelHandleV1,
-    },
-    ext_foreign_toplevel_list_v1::{
-        self, ExtForeignToplevelListV1,
-    },
+    ext_foreign_toplevel_handle_v1::{self, ExtForeignToplevelHandleV1},
+    ext_foreign_toplevel_list_v1::{self, ExtForeignToplevelListV1},
 };
 
 /// A mapped application window reported by the compositor.
@@ -131,8 +127,7 @@ pub fn spawn_toplevel_monitor(
                 return;
             };
             let handle = queue.handle();
-            let Ok(_manager) =
-                globals.bind::<ExtForeignToplevelListV1, _, _>(&handle, 1..=1, ())
+            let Ok(_manager) = globals.bind::<ExtForeignToplevelListV1, _, _>(&handle, 1..=1, ())
             else {
                 let _ = sender.send(Vec::new());
                 return;
