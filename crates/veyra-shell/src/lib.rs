@@ -13,21 +13,20 @@ unsafe extern "C" {
 pub fn configure_panel(window: &ApplicationWindow) {
     // SAFETY: the pointer is a live GTK window and configuration happens
     // before the window is presented or realized.
-    unsafe { veyra_layer_shell_configure_panel(window.as_ptr()) };
+    unsafe { veyra_layer_shell_configure_panel(window.as_ptr().cast()) };
 }
 
 /// Configure a centered bottom layer-shell surface for the dock.
 pub fn configure_dock(window: &ApplicationWindow) {
     // SAFETY: the pointer is a live GTK window and configuration happens
     // before the window is presented or realized.
-    unsafe { veyra_layer_shell_configure_dock(window.as_ptr()) };
+    unsafe { veyra_layer_shell_configure_dock(window.as_ptr().cast()) };
 }
 
 /// Create a borderless shell surface with a predictable app identity.
 pub fn shell_window(
     app: &Application,
     title: &str,
-    app_id: &str,
     width: i32,
     height: i32,
 ) -> ApplicationWindow {
