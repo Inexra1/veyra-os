@@ -5,6 +5,7 @@ members = [
     "crates/veyra-settings-core",
     "crates/veyra-launcher-core",
     "crates/veyra-launcher",
+    "crates/veyra-shell-core",
 ]
 
 [workspace.package]
