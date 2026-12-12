@@ -28,27 +28,39 @@ Smoothness means that the desktop responds promptly and consistently; it does no
 
 The future Veyra Settings application must include a dedicated **Appearance & Motion** page. It should offer a global **Reduce motion** switch and separate controls so users can customise appearance without enabling every effect.
 
-Planned controls:
+### Performance explanations in Settings
 
-| Setting | Default | Notes |
-|---|---|---|
-| Motion profile | Subtle | Presets: Subtle, Balanced, Expressive, Custom |
-| Reduce motion | Off | When enabled, disables decorative transitions and dock magnification |
-| Window open/close animation | Off | Optional short fade; never blocks input |
-| Minimize/restore animation | Off | Optional, brief transition |
-| Workspace transition | Off | Prefer instant switching by default |
-| Dock icon magnification | Off | Optional hover effect |
-| Button/hover feedback | Subtle | Lightweight colour/opacity feedback, not bouncing |
-| Transparency | Off | Optional; solid surfaces remain the low-cost default |
-| Background blur | Off | Optional only where compositor/hardware support it |
-| Window shadows | Subtle | Keep inexpensive and restrained |
-| Corner radius | Small | Offer a few restrained sizes |
-| Theme | System | Light, Dark, AMOLED and System |
-| Accent colour | Veyra default | Offer a small curated palette |
-| Wallpaper | User choice | Static wallpaper by default; no animated wallpaper |
-| Font scale | 100% | User-adjustable and accessible |
+Every optional visual effect must have a short, plain-language **What this does** description and a **Performance impact** explanation shown beside it (for example, an info button or expandable details row). Users should understand the trade-off before enabling an effect.
 
-Presets must only set the individual controls; users can switch to Custom and change each option. A global reduced-motion preference must take precedence over decorative animation settings. Respect the desktop's accessibility/reduced-motion preference where available.
+Use qualitative impact labels—**Very low, Low, Moderate, or High**—rather than promising exact RAM, CPU or battery changes. Actual cost depends on the graphics hardware, display resolution, compositor, drivers, number of windows and implementation. Where possible, Veyra should later measure its own effects on supported hardware and update the descriptions with real results.
+
+The descriptions below are initial estimates for the intended lightweight implementation, not measured benchmarks:
+
+| Setting | Default | What it does | Expected performance impact |
+|---|---|---|---|
+| Window open/close animation | Off | Briefly fades a window when it appears or disappears. | **Low** — short-lived compositing work; may be more noticeable on weak graphics hardware. |
+| Minimize/restore animation | Off | Adds a short transition when minimizing or restoring a window. | **Low** — temporary work during the action only. |
+| Workspace transition | Off | Visually transitions between virtual desktops. | **Low–Moderate** — may redraw more content during the transition; instant switching is cheapest. |
+| Dock icon magnification | Off | Enlarges dock icons as the pointer moves across them. | **Low–Moderate** — repeated pointer-driven scaling/redrawing; cost rises with many icons or slower graphics. |
+| Button/hover feedback | Subtle | Gives buttons a small colour or opacity change when interacted with. | **Very low** — simple state feedback; avoid continuous effects. |
+| Transparency | Off | Makes selected panels or surfaces partly see-through. | **Low–Moderate** — may require blending and extra redraws, depending on compositor and surfaces. |
+| Background blur | Off | Blurs content behind translucent panels or menus. | **High** — can require repeated GPU work and extra rendering; avoid on older hardware. |
+| Window shadows | Subtle | Draws a soft outline/shadow around windows. | **Low** — usually modest, but large/soft shadows can add compositing cost. |
+| Corner radius | Small | Rounds window and panel corners. | **Very low–Low** — generally inexpensive; depends on clipping and compositor implementation. |
+| Animated wallpaper | Not offered by default | Moves or changes the desktop background over time. | **High** — can use CPU/GPU continuously and affect battery life; static wallpaper is preferred. |
+
+Other appearance controls:
+
+| Setting | Default | What it does | Expected performance impact |
+|---|---|---|---|
+| Motion profile | Subtle | Presets: Subtle, Balanced, Expressive, Custom. | No direct cost; changes which effects are enabled. |
+| Reduce motion | Off | Disables decorative motion and dock magnification. | **Can reduce** graphics work; improves comfort for motion-sensitive users. |
+| Theme | System | Light, Dark, AMOLED and System themes. | **Very low** — static theme changes; AMOLED may save power on suitable OLED displays, not LCDs. |
+| Accent colour | Veyra default | Applies a selected colour to highlights and controls. | **Very low** — colour styling only. |
+| Wallpaper | User choice | Selects a static desktop background. | **Low** — depends mostly on image size, format and display scaling; no continuous animation. |
+| Font scale | 100% | Changes interface text size. | **Very low** — may change layout/redraw when adjusted, not a continuous cost. |
+
+Presets must only set the individual controls; users can switch to Custom and change each option. A global reduced-motion preference must take precedence over decorative animation settings. Respect the desktop's accessibility/reduced-motion preference where available. The Settings page should explain that enabling multiple effects can add up, and offer a one-click **Restore performance defaults** action.
 
 ## Theme and accessibility
 
@@ -64,16 +76,17 @@ Presets must only set the individual controls; users can switch to Custom and ch
 - Keep the default panel and dock simple.
 - Avoid always-running animation loops and heavy compositing effects.
 - Do not add a separate background daemon solely for cosmetic effects unless measurements justify it.
-- Measure idle RAM, CPU use, input responsiveness and frame pacing on the target low-end laptop before enabling visual effects by default.
+- Measure idle RAM, CPU use, input responsiveness, frame pacing and battery impact on the target low-end laptop before enabling visual effects by default.
 - The desktop must remain usable if optional effects are disabled.
 - Settings changes should be lightweight and persist per user; do not add a continuously running service just to store cosmetic preferences.
+- Do not display fabricated percentage or megabyte savings. If future per-device measurements are available, clearly label the hardware and test conditions.
 
 ## Implementation sequence
 
 1. Finalize the panel, dock and launcher interaction design.
 2. Build the basic application launcher and panel without blur or continuous animation.
 3. Add theme support and consistent window styling.
-4. Build the Settings Appearance & Motion page and persist its preferences.
+4. Build the Settings Appearance & Motion page, performance explanations and persisted preferences.
 5. Add optional effects individually, ensuring each can be disabled.
 6. Test keyboard access, reduced motion and performance on real hardware.
 
