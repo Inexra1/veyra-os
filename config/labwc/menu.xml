@@ -4,6 +4,12 @@
     <item label="Terminal">
       <action name="Execute" command="foot"/>
     </item>
+    <item label="Settings">
+      <action name="Execute" command="veyra-settings"/>
+    </item>
+    <item label="Applications">
+      <action name="Execute" command="veyra-launcher"/>
+    </item>
     <item label="File Manager">
       <action name="Execute" command="pcmanfm"/>
     </item>
