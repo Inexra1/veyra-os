@@ -85,6 +85,10 @@ fn build_panel(app: &Application) {
     battery.add_css_class("veyra-muted");
     bar.append(&battery);
 
+    let resources = Label::new(Some("System —"));
+    resources.add_css_class("veyra-muted");
+    bar.append(&resources);
+
     let clock = Label::new(None);
     clock.add_css_class("veyra-muted");
     clock.set_margin_start(8);
@@ -125,11 +129,13 @@ fn build_panel(app: &Application) {
     let network_for_tick = network.clone();
     let audio_for_tick = audio.clone();
     let battery_for_tick = battery.clone();
+    let resources_for_tick = resources.clone();
     gtk::glib::timeout_add_seconds_local(5, move || {
         let status = read_system_status();
         network_for_tick.set_label(&status.network);
         audio_for_tick.set_label(&status.audio);
         battery_for_tick.set_text(&status.battery);
+        resources_for_tick.set_text(&status.resources);
         gtk::glib::ControlFlow::Continue
     });
 
