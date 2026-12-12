@@ -119,32 +119,32 @@ pub fn search_apps<'a>(apps: &'a [AppEntry], query: &str) -> Vec<&'a AppEntry> {
         return results;
     }
 
-    let mut ranked: Vec<(u8, &AppEntry)> = apps
-        .iter()
-        .filter_map(|app| {
-            let name = app.name.to_lowercase();
-            let id = app.desktop_id.to_lowercase();
-            let executable = app.executable.to_lowercase();
+    let mut ranked: Vec<(u8, &AppEntry)> =
+        apps.iter()
+            .filter_map(|app| {
+                let name = app.name.to_lowercase();
+                let id = app.desktop_id.to_lowercase();
+                let executable = app.executable.to_lowercase();
 
-            if !terms.iter().all(|term| {
-                name.contains(term) || id.contains(term) || executable.contains(term)
-            }) {
-                return None;
-            }
+                if !terms.iter().all(|term| {
+                    name.contains(term) || id.contains(term) || executable.contains(term)
+                }) {
+                    return None;
+                }
 
-            let rank = if name == terms.join(" ") {
-                0
-            } else if terms.iter().all(|term| name.starts_with(term)) {
-                1
-            } else if terms.iter().all(|term| name.contains(term)) {
-                2
-            } else {
-                3
-            };
+                let rank = if name == terms.join(" ") {
+                    0
+                } else if terms.iter().all(|term| name.starts_with(term)) {
+                    1
+                } else if terms.iter().all(|term| name.contains(term)) {
+                    2
+                } else {
+                    3
+                };
 
-            Some((rank, app))
-        })
-        .collect();
+                Some((rank, app))
+            })
+            .collect();
 
     ranked.sort_by(|(left_rank, left), (right_rank, right)| {
         left_rank
