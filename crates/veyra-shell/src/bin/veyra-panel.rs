@@ -5,7 +5,7 @@ use std::sync::mpsc;
 use std::time::Duration;
 use veyra_shell::{
     activate_workspace, configure_panel, install_shell_css, launch, shell_window,
-    spawn_workspace_monitor, update_clock, WorkspaceSnapshot,
+    read_system_status, spawn_workspace_monitor, update_clock, WorkspaceSnapshot,
 };
 
 const APP_ID: &str = "org.veyra.Panel";
@@ -69,6 +69,20 @@ fn build_panel(app: &Application) {
     settings.connect_clicked(|_| launch("veyra-settings"));
     bar.append(&settings);
 
+    let network = Label::new(Some("Network —"));
+    network.add_css_class("veyra-muted");
+    bar.append(&network);
+
+    let audio = Button::with_label("Audio —");
+    audio.add_css_class("veyra-button");
+    audio.set_tooltip_text(Some("Open audio controls"));
+    audio.connect_clicked(|_| launch("pavucontrol"));
+    bar.append(&audio);
+
+    let battery = Label::new(Some("Battery —"));
+    battery.add_css_class("veyra-muted");
+    bar.append(&battery);
+
     let clock = Label::new(None);
     clock.add_css_class("veyra-muted");
     clock.set_margin_start(8);
@@ -103,6 +117,17 @@ fn build_panel(app: &Application) {
                 .unwrap_or("No active workspace reported");
             workspace_for_updates.set_text(label);
         }
+        gtk::glib::ControlFlow::Continue
+    });
+
+    let network_for_tick = network.clone();
+    let audio_for_tick = audio.clone();
+    let battery_for_tick = battery.clone();
+    gtk::glib::timeout_add_seconds_local(5, move || {
+        let status = read_system_status();
+        network_for_tick.set_text(&status.network);
+        audio_for_tick.set_label(&status.audio);
+        battery_for_tick.set_text(&status.battery);
         gtk::glib::ControlFlow::Continue
     });
 
