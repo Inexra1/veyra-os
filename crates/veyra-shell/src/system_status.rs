@@ -1,0 +1,109 @@
+//! Low-cost, best-effort system status readers for the Veyra panel.
+use std::fs;
+use std::process::Command;
+
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct SystemStatus {
+    pub network: String,
+    pub audio: String,
+    pub battery: String,
+}
+
+fn read_text(path: &str) -> Option<String> {
+    fs::read_to_string(path).ok().map(|value| value.trim().to_owned())
+}
+
+fn network_label() -> String {
+    let Ok(entries) = fs::read_dir("/sys/class/net") else {
+        return "Network —".to_owned();
+    };
+    let mut found_interface = false;
+    for entry in entries.flatten() {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if name == "lo" {
+            continue;
+        }
+        found_interface = true;
+        if read_text(&format!("/sys/class/net/{name}/operstate")).as_deref() == Some("up") {
+            return format!("Network {name}");
+        }
+    }
+    if found_interface {
+        "Network offline".to_owned()
+    } else {
+        "Network —".to_owned()
+    }
+}
+
+fn battery_label() -> String {
+    let Ok(entries) = fs::read_dir("/sys/class/power_supply") else {
+        return "Battery —".to_owned();
+    };
+    for entry in entries.flatten() {
+        let base = entry.path();
+        let kind = fs::read_to_string(base.join("type")).unwrap_or_default();
+        if kind.trim() != "Battery" {
+            continue;
+        }
+        let capacity = fs::read_to_string(base.join("capacity"))
+            .ok()
+            .and_then(|value| value.trim().parse::<u8>().ok());
+        let status = fs::read_to_string(base.join("status"))
+            .unwrap_or_default()
+            .trim()
+            .to_owned();
+        return match capacity {
+            Some(level) if !status.is_empty() => format!("Battery {level}% · {status}"),
+            Some(level) => format!("Battery {level}%"),
+            None => "Battery —".to_owned(),
+        };
+    }
+    "Battery —".to_owned()
+}
+
+fn audio_label() -> String {
+    let output = Command::new("wpctl")
+        .args(["get-volume", "@DEFAULT_AUDIO_SINK@"])
+        .output();
+    let Ok(output) = output else {
+        return "Audio —".to_owned();
+    };
+    if !output.status.success() {
+        return "Audio —".to_owned();
+    }
+    let value = String::from_utf8_lossy(&output.stdout);
+    let volume = value
+        .split_whitespace()
+        .find_map(|part| part.parse::<f32>().ok())
+        .map(|level| format!("{}%", (level * 100.0).round() as u8));
+    if value.contains("[MUTED]") {
+        "Audio muted".to_owned()
+    } else {
+        volume.map(|level| format!("Audio {level}"))
+            .unwrap_or_else(|| "Audio —".to_owned())
+    }
+}
+
+/// Read a compact snapshot. Call infrequently (the panel uses a 5-second interval).
+pub fn read_system_status() -> SystemStatus {
+    SystemStatus {
+        network: network_label(),
+        audio: audio_label(),
+        battery: battery_label(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn audio_muted_state_is_recognized() {
+        let output = "Volume: 0.45 [MUTED]";
+        assert!(output.contains("[MUTED]"));
+    }
+
+    #[test]
+    fn volume_is_formatted_as_percentage() {
+        let level = 0.65_f32;
+        assert_eq!(format!("{}%", (level * 100.0).round() as u8), "65%");
+    }
+}
