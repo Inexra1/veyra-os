@@ -1,0 +1,142 @@
+//! Lightweight state models for the Veyra panel and dock.
+//!
+//! This crate deliberately has no GUI dependency. The graphical shell can
+//! render these models without coupling desktop policy to a widget toolkit.
+
+use std::collections::HashSet;
+
+/// Which standard information groups the top panel should display.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum PanelSection {
+    Workspaces,
+    Clock,
+    Network,
+    Audio,
+    Battery,
+}
+
+/// User-visible placement of the desktop dock.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum DockPosition {
+    Bottom,
+    Left,
+    Right,
+}
+
+/// A stable application identity and user-facing label for a dock entry.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct DockItem {
+    pub desktop_id: String,
+    pub label: String,
+    pub pinned: bool,
+    pub running: bool,
+}
+
+/// Basic Veyra panel preferences.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct PanelConfig {
+    pub show_brand_mark: bool,
+    pub sections: Vec<PanelSection>,
+}
+
+impl Default for PanelConfig {
+    fn default() -> Self {
+        Self {
+            show_brand_mark: true,
+            sections: vec![
+                PanelSection::Workspaces,
+                PanelSection::Clock,
+                PanelSection::Network,
+                PanelSection::Audio,
+                PanelSection::Battery,
+            ],
+        }
+    }
+}
+
+/// Dock preferences. Magnification is intentionally disabled by default.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct DockConfig {
+    pub position: DockPosition,
+    pub magnification: bool,
+    pub show_running_indicators: bool,
+    pub auto_hide: bool,
+}
+
+impl Default for DockConfig {
+    fn default() -> Self {
+        Self {
+            position: DockPosition::Bottom,
+            magnification: false,
+            show_running_indicators: true,
+            auto_hide: false,
+        }
+    }
+}
+
+/// Merge pinned and running applications without showing duplicates.
+///
+/// Pinned applications retain their configured order. Running-only
+/// applications are appended in the order supplied by the window tracker.
+pub fn visible_dock_items(pinned: &[DockItem], running: &[DockItem]) -> Vec<DockItem> {
+    let mut result = Vec::new();
+    let mut seen = HashSet::new();
+
+    for item in pinned.iter().chain(running.iter()) {
+        if seen.insert(item.desktop_id.clone()) {
+            let mut visible = item.clone();
+            visible.pinned = pinned.iter().any(|entry| entry.desktop_id == item.desktop_id);
+            visible.running = running.iter().any(|entry| entry.desktop_id == item.desktop_id);
+            result.push(visible);
+        }
+    }
+
+    result
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{visible_dock_items, DockConfig, DockItem, DockPosition, PanelConfig, PanelSection};
+
+    fn item(id: &str, pinned: bool, running: bool) -> DockItem {
+        DockItem {
+            desktop_id: format!("{id}.desktop"),
+            label: id.to_owned(),
+            pinned,
+            running,
+        }
+    }
+
+    #[test]
+    fn panel_defaults_to_expected_sections() {
+        let panel = PanelConfig::default();
+        assert!(panel.show_brand_mark);
+        assert!(panel.sections.contains(&PanelSection::Clock));
+        assert!(panel.sections.contains(&PanelSection::Workspaces));
+    }
+
+    #[test]
+    fn dock_defaults_to_bottom_without_magnification() {
+        let dock = DockConfig::default();
+        assert_eq!(dock.position, DockPosition::Bottom);
+        assert!(!dock.magnification);
+        assert!(dock.show_running_indicators);
+    }
+
+    #[test]
+    fn dock_keeps_pinned_order_and_adds_running_apps_once() {
+        let pinned = vec![item("Files", true, false), item("Browser", true, true)];
+        let running = vec![item("Browser", false, true), item("Terminal", false, true)];
+        let visible = visible_dock_items(&pinned, &running);
+
+        let ids: Vec<&str> = visible.iter().map(|entry| entry.label.as_str()).collect();
+        assert_eq!(ids, ["Files", "Browser", "Terminal"]);
+        assert!(visible[1].pinned && visible[1].running);
+        assert!(!visible[2].pinned && visible[2].running);
+    }
+
+    #[test]
+    fn empty_dock_has_no_items() {
+        assert!(visible_dock_items(&[], &[]).is_empty());
+    }
+}
