@@ -4,6 +4,8 @@ pub mod activation;
 pub use activation::activate_application;
 pub mod toplevels;
 pub use toplevels::{spawn_toplevel_monitor, RunningWindow};
+pub mod system_status;
+pub use system_status::{read_system_status, SystemStatus};
 pub mod workspaces;
 pub use workspaces::{activate_workspace, spawn_workspace_monitor, WorkspaceSnapshot};
 
