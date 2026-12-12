@@ -47,7 +47,6 @@ fn save_settings(settings: &MotionSettings) {
     }
 }
 
-
 fn dock_path() -> PathBuf {
     let base = std::env::var_os("XDG_CONFIG_HOME")
         .map(PathBuf::from)
@@ -224,7 +223,6 @@ fn build_window(application: &Application) {
         |s| s.animated_wallpaper,
         |s, on| s.animated_wallpaper = on,
     );
-
 
     let dock_separator = gtk::Separator::new(Orientation::Horizontal);
     page.append(&dock_separator);
