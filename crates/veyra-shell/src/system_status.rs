@@ -7,6 +7,7 @@ pub struct SystemStatus {
     pub network: String,
     pub audio: String,
     pub battery: String,
+    pub resources: String,
 }
 
 fn read_text(path: &str) -> Option<String> {
@@ -94,18 +95,45 @@ fn audio_label() -> String {
     format_audio(&String::from_utf8_lossy(&output.stdout))
 }
 
+fn format_resources(meminfo: &str, loadavg: &str) -> String {
+    let value_kib = |key: &str| {
+        meminfo.lines().find_map(|line| {
+            let (name, value) = line.split_once(':')?;
+            (name == key).then(|| value.split_whitespace().next()?.parse::<u64>().ok())?
+        })
+    };
+    let total = value_kib("MemTotal");
+    let available = value_kib("MemAvailable");
+    let load = loadavg.split_whitespace().next().and_then(|value| value.parse::<f32>().ok());
+    match (total, available, load) {
+        (Some(total), Some(available), Some(load)) if total > 0 && available <= total => {
+            let used_gib = (total - available) as f64 / 1_048_576.0;
+            let total_gib = total as f64 / 1_048_576.0;
+            format!("RAM {used_gib:.1}/{total_gib:.1} GiB · Load {load:.2}")
+        }
+        _ => "System —".to_owned(),
+    }
+}
+
+fn resource_label() -> String {
+    let meminfo = fs::read_to_string("/proc/meminfo").unwrap_or_default();
+    let loadavg = fs::read_to_string("/proc/loadavg").unwrap_or_default();
+    format_resources(&meminfo, &loadavg)
+}
+
 /// Read a compact snapshot. Call infrequently (the panel uses a 5-second interval).
 pub fn read_system_status() -> SystemStatus {
     SystemStatus {
         network: network_label(),
         audio: audio_label(),
         battery: battery_label(),
+        resources: resource_label(),
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{format_audio, format_battery};
+    use super::{format_audio, format_battery, format_resources};
 
     #[test]
     fn audio_muted_state_is_reported() {
@@ -123,6 +151,20 @@ mod tests {
             format_battery(Some(82), "Charging"),
             "Battery 82% · Charging"
         );
+    }
+
+    #[test]
+    fn resource_snapshot_formats_memory_and_load() {
+        let meminfo = "MemTotal: 4194304 kB\nMemAvailable: 2097152 kB\n";
+        assert_eq!(
+            format_resources(meminfo, "0.42 0.30 0.20 1/100 123"),
+            "RAM 2.0/4.0 GiB · Load 0.42"
+        );
+    }
+
+    #[test]
+    fn missing_resource_data_is_safe() {
+        assert_eq!(format_resources("", ""), "System —");
     }
 
     #[test]
