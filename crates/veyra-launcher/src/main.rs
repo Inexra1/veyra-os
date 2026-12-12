@@ -1,5 +1,8 @@
 use gtk::prelude::*;
-use gtk::{gdk, Application, ApplicationWindow, Box as GtkBox, Entry, Label, ListBox, ListBoxRow, Orientation, ScrolledWindow};
+use gtk::{
+    gdk, Application, ApplicationWindow, Box as GtkBox, Entry, Label, ListBox, ListBoxRow,
+    Orientation, ScrolledWindow,
+};
 use std::rc::Rc;
 use veyra_launcher_core::{search_apps, AppCatalog};
 
@@ -40,16 +43,16 @@ fn build_window(application: &Application) {
         .placeholder_text("Search applications")
         .hexpand(true)
         .build();
-    search.set_icon_from_icon_name(gtk::EntryIconPosition::Primary, Some("system-search-symbolic"));
+    search.set_icon_from_icon_name(
+        gtk::EntryIconPosition::Primary,
+        Some("system-search-symbolic"),
+    );
     content.append(&search);
 
     let list = ListBox::new();
     list.set_selection_mode(gtk::SelectionMode::Single);
     list.add_css_class("boxed-list");
-    let scroll = ScrolledWindow::builder()
-        .vexpand(true)
-        .child(&list)
-        .build();
+    let scroll = ScrolledWindow::builder().vexpand(true).child(&list).build();
     content.append(&scroll);
 
     let catalog_for_search = Rc::clone(&catalog);
@@ -73,9 +76,9 @@ fn build_window(application: &Application) {
 
     let provider = gtk::CssProvider::new();
     provider.load_from_data(
-        ".title-1 { font-weight: 700; } \
-         entry { min-height: 38px; border-radius: 12px; } \
-         row { padding: 8px 10px; border-radius: 10px; } \
+        ".title-1 { font-weight: 700; } \\
+         entry { min-height: 38px; border-radius: 12px; } \\
+         row { padding: 8px 10px; border-radius: 10px; } \\
          row:hover { background: alpha(@accent_bg_color, 0.12); }",
     );
     if let Some(display) = gdk::Display::default() {
