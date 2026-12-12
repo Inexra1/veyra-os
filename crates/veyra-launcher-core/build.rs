@@ -47,7 +47,10 @@ fn main() {
     compiler.arg(&object);
     compiler.args(cflags.split_whitespace());
     let status = compiler.status().expect("failed to run C compiler");
-    assert!(status.success(), "compiling the C application catalog failed");
+    assert!(
+        status.success(),
+        "compiling the C application catalog failed"
+    );
 
     let status = Command::new("ar")
         .arg("crus")
