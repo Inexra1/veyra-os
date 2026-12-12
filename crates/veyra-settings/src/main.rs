@@ -8,6 +8,7 @@ use std::fs;
 use std::path::PathBuf;
 use std::rc::Rc;
 use veyra_settings_core::{EffectLevel, MotionProfile, MotionSettings};
+use veyra_shell_core::{parse_dock_pins, DockItem};
 
 const APP_ID: &str = "org.veyra.Settings";
 
@@ -43,6 +44,47 @@ fn save_settings(settings: &MotionSettings) {
             }
         }
         Err(error) => eprintln!("Veyra Settings: could not encode preferences: {error}"),
+    }
+}
+
+
+fn dock_path() -> PathBuf {
+    let base = std::env::var_os("XDG_CONFIG_HOME")
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".config")))
+        .unwrap_or_else(|| PathBuf::from(".config"));
+    base.join("veyra").join("dock.conf")
+}
+
+fn load_dock_pins() -> Vec<DockItem> {
+    let contents = fs::read_to_string(dock_path())
+        .unwrap_or_else(|_| include_str!("../../../config/dock/default.conf").to_owned());
+    parse_dock_pins(&contents)
+}
+
+fn save_dock_pins(pins: &[DockItem]) {
+    let path = dock_path();
+    let Some(parent) = path.parent() else {
+        eprintln!("Veyra Settings: invalid dock configuration directory");
+        return;
+    };
+    if let Err(error) = fs::create_dir_all(parent) {
+        eprintln!("Veyra Settings: could not create dock configuration directory: {error}");
+        return;
+    }
+
+    let contents = pins
+        .iter()
+        .map(|item| format!("{}|{}\\n", item.desktop_id, item.label))
+        .collect::<String>();
+    let temporary = path.with_extension("conf.tmp");
+    if let Err(error) = fs::write(&temporary, contents) {
+        eprintln!("Veyra Settings: could not write dock configuration: {error}");
+        return;
+    }
+    if let Err(error) = fs::rename(&temporary, &path) {
+        let _ = fs::remove_file(&temporary);
+        eprintln!("Veyra Settings: could not replace dock configuration: {error}");
     }
 }
 
@@ -182,6 +224,55 @@ fn build_window(application: &Application) {
         |s| s.animated_wallpaper,
         |s, on| s.animated_wallpaper = on,
     );
+
+
+    let dock_separator = gtk::Separator::new(Orientation::Horizontal);
+    page.append(&dock_separator);
+    let dock_heading = Label::new(Some("Dock"));
+    dock_heading.add_css_class("title-2");
+    dock_heading.set_halign(gtk::Align::Start);
+    page.append(&dock_heading);
+    let dock_help = Label::new(Some(
+        "Choose which built-in Veyra dock shortcuts stay pinned. Changes are saved for this user.",
+    ));
+    dock_help.set_wrap(true);
+    dock_help.set_halign(gtk::Align::Start);
+    dock_help.add_css_class("dim-label");
+    page.append(&dock_help);
+
+    let dock_pins = Rc::new(RefCell::new(load_dock_pins()));
+    for (desktop_id, label) in [
+        ("veyra-launcher.desktop", "Apps"),
+        ("pcmanfm.desktop", "Files"),
+        ("foot.desktop", "Terminal"),
+        ("org.veyra.Settings.desktop", "Settings"),
+    ] {
+        let toggle = CheckButton::with_label(label);
+        toggle.set_active(
+            dock_pins
+                .borrow()
+                .iter()
+                .any(|item| item.desktop_id == desktop_id),
+        );
+        let pins_for_toggle = Rc::clone(&dock_pins);
+        toggle.connect_toggled(move |button| {
+            let mut pins = pins_for_toggle.borrow_mut();
+            if button.is_active() {
+                if !pins.iter().any(|item| item.desktop_id == desktop_id) {
+                    pins.push(DockItem {
+                        desktop_id: desktop_id.to_owned(),
+                        label: label.to_owned(),
+                        pinned: true,
+                        running: false,
+                    });
+                }
+            } else {
+                pins.retain(|item| item.desktop_id != desktop_id);
+            }
+            save_dock_pins(&pins);
+        });
+        page.append(&toggle);
+    }
 
     let note = Label::new(Some(
         "Preferences are saved per user in ~/.config/veyra/settings.toml. Applying them to the compositor and dock is a separate integration step and is not active yet.",
