@@ -19,7 +19,7 @@ This directory contains the first Veyra session configuration for the labwc Wayl
 | Super + F1 | Open Veyra menu |
 | Right-click desktop | Open Veyra menu |
 
-The default labwc keybindings are retained. The configuration is intentionally small and avoids starting a panel or file manager in the background.
+The default labwc keybindings are retained. The autostart file launches Mako, the Veyra panel and the Veyra dock when installed; the file manager remains on-demand.
 
 ## Installation target
 
