@@ -26,6 +26,7 @@ This roadmap describes intended work, not completed features. Items are complete
 - [x] Add a Veyra session startup wrapper and CI smoke test
 - [ ] Verify greetd session startup and shutdown
 - [ ] Test panel/dock layer placement, Mako, Foot and PCManFM integration
+- [ ] Verify panel exclusive-zone behavior with maximized windows and multiple monitors
 - [ ] Record idle RAM and boot measurements
 
 ## Milestone 3 — Veyra desktop applications
