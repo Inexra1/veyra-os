@@ -3,7 +3,7 @@
 //! Rust owns the launcher's data model and search behaviour. A small C bridge
 //! uses GLib's desktop application API to discover and launch installed apps.
 
-use std::ffi::{CStr, CString, c_char, c_void};
+use std::ffi::{c_char, c_void, CStr, CString};
 use std::ptr::NonNull;
 
 unsafe extern "C" {
@@ -12,10 +12,7 @@ unsafe extern "C" {
     fn veyra_app_catalog_count(catalog: *const c_void) -> usize;
     fn veyra_app_catalog_id_at(catalog: *const c_void, index: usize) -> *const c_char;
     fn veyra_app_catalog_name_at(catalog: *const c_void, index: usize) -> *const c_char;
-    fn veyra_app_catalog_executable_at(
-        catalog: *const c_void,
-        index: usize,
-    ) -> *const c_char;
+    fn veyra_app_catalog_executable_at(catalog: *const c_void, index: usize) -> *const c_char;
     fn veyra_app_catalog_launch(catalog: *const c_void, desktop_id: *const c_char) -> i32;
 }
 
@@ -49,14 +46,10 @@ impl AppCatalog {
                 // SAFETY: each getter returns a borrowed string valid while the
                 // native catalog remains alive. We immediately copy each string.
                 unsafe {
-                    let desktop_id = copy_native_string(veyra_app_catalog_id_at(
-                        self.native.as_ptr(),
-                        index,
-                    ))?;
-                    let name = copy_native_string(veyra_app_catalog_name_at(
-                        self.native.as_ptr(),
-                        index,
-                    ))?;
+                    let desktop_id =
+                        copy_native_string(veyra_app_catalog_id_at(self.native.as_ptr(), index))?;
+                    let name =
+                        copy_native_string(veyra_app_catalog_name_at(self.native.as_ptr(), index))?;
                     let executable = copy_native_string(veyra_app_catalog_executable_at(
                         self.native.as_ptr(),
                         index,
@@ -80,9 +73,7 @@ impl AppCatalog {
         };
 
         // SAFETY: the C function only reads the NUL-terminated ID during the call.
-        unsafe {
-            veyra_app_catalog_launch(self.native.as_ptr(), desktop_id.as_ptr()) != 0
-        }
+        unsafe { veyra_app_catalog_launch(self.native.as_ptr(), desktop_id.as_ptr()) != 0 }
     }
 }
 
