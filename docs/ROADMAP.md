@@ -8,7 +8,7 @@ This roadmap describes intended work, not completed features. Items are complete
 - [x] Add the first diagnostic command
 - [x] Document the initial architecture
 - [x] Add a beginner development guide
-- [ ] Confirm CI passes on GitHub Actions
+- [x] Confirm CI passes on GitHub Actions
 
 ## Milestone 1 — Core development quality
 
@@ -33,8 +33,11 @@ This roadmap describes intended work, not completed features. Items are complete
 - [ ] Prototype a small Rust panel
 - [ ] Build an application launcher
 - [ ] Build a settings application
+- [x] Create a dependency-light Rust settings model with motion presets and Reduce Motion override
+- [ ] Connect settings controls to real compositor and desktop behaviour
 - [ ] Add a lightweight system monitor
-- [ ] Evaluate GTK4/Relm4 dependency and memory costs\n- [ ] Implement and test the Subtle motion defaults and optional visual effects
+- [ ] Evaluate GTK4/Relm4 dependency and memory costs
+- [ ] Implement and test the Subtle motion defaults and optional visual effects
 
 ## Milestone 4 — Packaging and images
 
