@@ -59,3 +59,6 @@ exclusive-zone behavior as verified.
 The panel and dock should not poll system status continuously. Use event-driven
 updates where available and low-frequency refresh only where necessary.
 Avoid continuous animation loops, large blur effects and default magnification.
+
+
+The panel's workspace label is currently a neutral count, not live active-workspace state. Four named labwc workspaces (Home, Work, Study, Extra) are configured. Use Super+1–4 to switch and Super+Shift+1–4 to move the focused window.
