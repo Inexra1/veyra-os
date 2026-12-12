@@ -8,7 +8,10 @@ use veyra_shell::{
     activate_application, configure_dock, install_shell_css, launch, shell_window,
     spawn_toplevel_monitor, RunningWindow,
 };
-use veyra_shell_core::{parse_dock_pins, running_dock_entries, visible_dock_items, wayland_app_id_for_dock_entry, DockItem};
+use veyra_shell_core::{
+    parse_dock_pins, running_dock_entries, visible_dock_items, wayland_app_id_for_dock_entry,
+    DockItem,
+};
 
 const DEFAULT_PINS: &str = include_str!("../../../../config/dock/default.conf");
 
