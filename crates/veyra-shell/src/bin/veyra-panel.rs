@@ -1,7 +1,7 @@
 use gtk::prelude::*;
+use gtk::{Application, Box as GtkBox, Button, Label, Orientation};
 use std::sync::mpsc;
 use std::time::Duration;
-use gtk::{Application, Box as GtkBox, Button, Label, Orientation};
 use veyra_shell::{
     configure_panel, install_shell_css, launch, shell_window, spawn_workspace_monitor,
     update_clock, WorkspaceSnapshot,
