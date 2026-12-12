@@ -1,6 +1,6 @@
 use gtk::prelude::*;
 use gtk::{
-    Application, ApplicationWindow, Box as GtkBox, Button, Grid, Label, MessageDialog,
+    Application, ApplicationWindow, Box as GtkBox, Button, Grid, Label,
     Orientation, ProgressBar, ResponseType,
 };
 use std::cell::Cell;
@@ -27,7 +27,11 @@ fn cpu_counters(contents: &str) -> Option<(u64, u64)> {
     if values.next()? != "cpu" {
         return None;
     }
-    let counters = values.map(str::parse::<u64>).collect::<Result<Vec<_>, _>>().ok()?;
+    let counters = values
+        .take(8)
+        .map(str::parse::<u64>)
+        .collect::<Result<Vec<_>, _>>()
+        .ok()?;
     if counters.len() < 4 {
         return None;
     }
@@ -269,14 +273,24 @@ fn add_text_metric(grid: &Grid, title: &str, value: &Label, row: i32) {
 }
 
 fn confirm_power_action(parent: &ApplicationWindow, action: &'static str, prompt: &'static str) {
-    let dialog = MessageDialog::builder()
+    let dialog = gtk::Dialog::builder()
         .transient_for(parent)
         .modal(true)
-        .message_type(gtk::MessageType::Warning)
-        .buttons(gtk::ButtonsType::None)
-        .text(prompt)
-        .secondary_text("Save your work before continuing.")
+        .title("Confirm power action")
         .build();
+    let content = dialog.content_area();
+    let message = Label::new(Some(prompt));
+    message.set_margin_top(18);
+    message.set_margin_bottom(8);
+    message.set_margin_start(18);
+    message.set_margin_end(18);
+    content.append(&message);
+    let warning = Label::new(Some("Save your work before continuing."));
+    warning.add_css_class("dim-label");
+    warning.set_margin_bottom(18);
+    warning.set_margin_start(18);
+    warning.set_margin_end(18);
+    content.append(&warning);
     dialog.add_button("Cancel", ResponseType::Cancel);
     dialog.add_button("Continue", ResponseType::Accept);
     dialog.connect_response(move |dialog, response| {
