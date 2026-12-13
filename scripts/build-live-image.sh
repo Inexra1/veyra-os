@@ -26,6 +26,16 @@ if [ -z "$DEB" ]; then
     exit 1
 fi
 
+PACKAGE=$(dpkg-deb -f "$DEB" Package)
+ARCH=$(dpkg-deb -f "$DEB" Architecture)
+case "$PACKAGE:$ARCH" in
+    veyra-desktop:amd64) ;;
+    *)
+        echo "Expected veyra-desktop for amd64, got $PACKAGE for $ARCH." >&2
+        exit 1
+        ;;
+esac
+
 rm -rf "$BUILD_DIR"
 mkdir -p "$BUILD_DIR/config/package-lists" "$BUILD_DIR/config/packages.chroot" "$BUILD_DIR/config/hooks/normal"
 cp "$ROOT/config/package-lists/veyra.list.chroot" "$BUILD_DIR/config/package-lists/"
@@ -38,7 +48,7 @@ lb config \
     --distribution stable \
     --architectures amd64 \
     --binary-images iso-hybrid \
-    --debian-installer live \
+    --debian-installer disabled \
     --archive-areas "main contrib non-free-firmware" \
     --bootappend-live "boot=live components username=user hostname=veyra quiet"
 
