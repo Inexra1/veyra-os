@@ -9,13 +9,22 @@ on:
       - "Cargo.toml"
       - "Cargo.lock"
       - "crates/**"
-      - "config/**"
+      - "config/package-lists/**"
+      - "config/hooks/**"
+      - "config/greetd/**"
       - "data/**"
       - "packaging/**"
-      - "scripts/**"
+      - "scripts/build-live-image.sh"
+      - "scripts/check-live-build-config.sh"
+      - "scripts/write-image-manifest.sh"
 
 permissions:
   contents: read
+
+# Keep only the newest image build for a branch; image builds are expensive.
+concurrency:
+  group: veyra-live-iso-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build-iso:
