@@ -1,0 +1,66 @@
+name: Build Veyra live ISO
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-iso:
+    name: Build Debian live image (amd64)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes \
+            build-essential gcc pkg-config dpkg-dev live-build debootstrap \
+            squashfs-tools xorriso isolinux syslinux-common grub-pc-bin \
+            grub-efi-amd64-bin mtools dosfstools \
+            libglib2.0-dev libgtk-4-dev libwayland-dev wayland-protocols \
+            meson ninja-build
+
+      - name: Build GTK4 layer-shell dependency
+        run: |
+          git clone --depth 1 https://github.com/wmww/gtk4-layer-shell.git /tmp/gtk4-layer-shell
+          meson setup /tmp/gtk4-layer-shell/build /tmp/gtk4-layer-shell \
+            --prefix=/usr -Dexamples=false -Ddocs=false -Dtests=false \
+            -Dsmoke-tests=false -Dintrospection=false -Dvapi=false
+          meson compile -C /tmp/gtk4-layer-shell/build
+          sudo meson install -C /tmp/gtk4-layer-shell/build
+          sudo ldconfig
+
+      - name: Install Rust toolchain
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+
+      - name: Build Veyra Debian application package
+        run: sh packaging/build-deb.sh
+
+      - name: Build live ISO
+        run: sudo sh scripts/build-live-image.sh
+
+      - name: Verify ISO output and create checksum
+        run: |
+          set -eu
+          find target/live-build -maxdepth 1 -type f -name '*.iso' -size +0c -print
+          iso=$(find target/live-build -maxdepth 1 -type f -name '*.iso' -size +0c -print -quit)
+          test -n "$iso"
+          sha256sum "$iso" > target/live-build/SHA256SUMS
+          cat target/live-build/SHA256SUMS
+
+      - name: Upload ISO artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: veyra-live-amd64
+          path: |
+            target/live-build/*.iso
+            target/live-build/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 7
