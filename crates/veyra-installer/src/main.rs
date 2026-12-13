@@ -9,6 +9,53 @@ use std::process::Command;
 const APP_ID: &str = "org.veyra.Installer";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+struct StorageAssessment {
+    partition_count: usize,
+    protected_partition_count: usize,
+    live_media_detected: bool,
+    summary: String,
+}
+
+fn assess_storage_device(device: &Value) -> StorageAssessment {
+    let partitions = device
+        .get("children")
+        .and_then(Value::as_array)
+        .map(Vec::as_slice)
+        .unwrap_or_default();
+    let live_media_detected = partitions.iter().any(|partition| {
+        partition
+            .get("mountpoints")
+            .and_then(Value::as_array)
+            .is_some_and(|mountpoints| {
+                mountpoints.iter().filter_map(Value::as_str).any(|mountpoint| {
+                    mountpoint == "/cdrom"
+                        || mountpoint.starts_with("/run/live/")
+                        || mountpoint.starts_with("/lib/live/mount/")
+                })
+            })
+    });
+    let protected_partition_count = partitions
+        .iter()
+        .filter(|partition| classify_partition(partition) != "other data partition")
+        .count();
+    let summary = if live_media_detected {
+        "Live-media mount detected; exclude this device from any future install target.".to_owned()
+    } else if protected_partition_count > 0 {
+        format!(
+            "Review required: {protected_partition_count} of {} partitions have protected or unknown characteristics.",
+            partitions.len()
+        )
+    } else {
+        "Review required: no partition is approved as an installation target.".to_owned()
+    };
+    StorageAssessment {
+        partition_count: partitions.len(),
+        protected_partition_count,
+        live_media_detected,
+        summary,
+    }
+}
+#[derive(Clone, Debug, PartialEq, Eq)]
 struct Disk {
     name: String,
     path: String,
@@ -21,6 +68,7 @@ struct Disk {
     mountpoints: String,
     partitions: Vec<String>,
     review_notes: Vec<String>,
+    assessment: StorageAssessment,
 }
 
 fn format_bytes(bytes: u64) -> String {
@@ -67,6 +115,7 @@ fn parse_disks(contents: &str) -> Result<Vec<Disk>, String> {
             .filter(|value| !value.is_empty())
             .unwrap_or_else(|| "—".to_owned());
         let review_notes = storage_review_notes(device);
+        let assessment = assess_storage_device(device);
         let partitions = device
             .get("children")
             .and_then(Value::as_array)
@@ -111,6 +160,7 @@ fn parse_disks(contents: &str) -> Result<Vec<Disk>, String> {
             mountpoints,
             partitions,
             review_notes,
+            assessment,
         });
     }
     Ok(disks)
@@ -353,7 +403,7 @@ fn build_window(app: &Application) {
                 append_row(
                     &list,
                     &format!(
-                        "{}{}{}\n{}\nMounted: {} · Filesystem: {}\n{}\nReview: {}",
+                        "{}{}{}\n{}\nMounted: {} · Filesystem: {}\n{}\nAssessment: {} · partitions: {} · protected/unknown: {}\nReview: {}",
                         disk.name,
                         model,
                         transport,
@@ -361,6 +411,9 @@ fn build_window(app: &Application) {
                         disk.mountpoints,
                         disk.filesystem,
                         partition_details,
+                        disk.assessment.summary,
+                        disk.assessment.partition_count,
+                        disk.assessment.protected_partition_count,
                         disk.review_notes.join(" ")
                     ),
                 );
@@ -397,7 +450,8 @@ fn append_row(list: &ListBox, text: &str) {
 #[cfg(test)]
 mod tests {
     use super::{
-        classify_partition, format_bytes, parse_disks, storage_review_notes, total_memory_gib,
+        assess_storage_device, classify_partition, format_bytes, parse_disks,
+        storage_review_notes, total_memory_gib,
     };
     use serde_json::json;
 
@@ -472,6 +526,30 @@ mod tests {
             .any(|note| note.contains("no disk or partition is marked safe")));
     }
 
+    #[test]
+    fn storage_assessment_detects_live_media_without_approving_any_target() {
+        let live_disk = json!({
+            "children": [
+                {"fstype": "iso9660", "mountpoints": ["/run/live/medium"]},
+                {"fstype": "vfat", "parttype": "c12a7328-f81f-11d2-ba4b-00a0c93ec93b"}
+            ]
+        });
+        let assessment = assess_storage_device(&live_disk);
+        assert_eq!(assessment.partition_count, 2);
+        assert_eq!(assessment.protected_partition_count, 2);
+        assert!(assessment.live_media_detected);
+        assert!(assessment.summary.contains("exclude this device"));
+    }
+
+    #[test]
+    fn empty_storage_inventory_is_not_an_install_recommendation() {
+        let disk = json!({"children": []});
+        let assessment = assess_storage_device(&disk);
+        assert_eq!(assessment.partition_count, 0);
+        assert_eq!(assessment.protected_partition_count, 0);
+        assert!(!assessment.live_media_detected);
+        assert!(assessment.summary.contains("no partition is approved"));
+    }
     #[test]
     fn formats_disk_sizes() {
         assert_eq!(format_bytes(500_000_000_000), "500.0 GB");
