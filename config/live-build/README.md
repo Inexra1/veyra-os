@@ -18,10 +18,7 @@ The script creates its working tree under `target/live-build`, copies the
 Veyra application package and greetd hook into the live-build tree, configures
 Debian live-build to use the moving `stable` suite, explicitly selects Debian
 mode and Debian package mirrors, ignores host-level live-build defaults, and
-invokes `lb build`. The bootstrap configuration includes GnuPG inside the
-Debian bootstrap environment because live-build uses it there to create its
-local package-signing keyring; installing GnuPG only on the CI host is not
-enough. This matters when building on Ubuntu-based CI runners:
+invokes `lb build`. The package is deliberately not placed in `packages.chroot`: live-build builds a temporary signed local APT repository for that directory, which triggers interactive GnuPG key generation and fails in headless CI. Instead, a normal chroot hook installs the staged `.deb` directly with APT after the base package list is installed. This matters when building on Ubuntu-based CI runners:
 their system defaults must not redirect a Debian image build to Ubuntu.
 The image is configured for the Debian live user `user` and enables greetd to
 start the Veyra Wayland session automatically. If that session exits, greetd
