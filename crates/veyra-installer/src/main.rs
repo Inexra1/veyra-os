@@ -16,6 +16,7 @@ struct Disk {
     read_only: bool,
     filesystem: String,
     mountpoints: String,
+    partitions: Vec<String>,
 }
 
 fn format_bytes(bytes: u64) -> String {
@@ -46,6 +47,37 @@ fn parse_disks(contents: &str) -> Result<Vec<Disk>, String> {
         let mountpoints = device.get("mountpoints").and_then(Value::as_array)
             .map(|items| items.iter().filter_map(Value::as_str).collect::<Vec<_>>().join(", "))
             .filter(|value| !value.is_empty()).unwrap_or_else(|| "—".to_owned());
+        let partitions = device
+            .get("children")
+            .and_then(Value::as_array)
+            .map(|children| {
+                children
+                    .iter()
+                    .map(|partition| {
+                        let name = optional_text(partition.get("name"));
+                        let size = partition
+                            .get("size")
+                            .and_then(Value::as_u64)
+                            .map(format_bytes)
+                            .unwrap_or_else(|| "size unknown".to_owned());
+                        let filesystem = optional_text(partition.get("fstype"));
+                        let mounted = partition
+                            .get("mountpoints")
+                            .and_then(Value::as_array)
+                            .map(|items| {
+                                items
+                                    .iter()
+                                    .filter_map(Value::as_str)
+                                    .collect::<Vec<_>>()
+                                    .join(", ")
+                            })
+                            .filter(|value| !value.is_empty())
+                            .unwrap_or_else(|| "not mounted".to_owned());
+                        format!("{name} · {size} · {filesystem} · {mounted}")
+                    })
+                    .collect::<Vec<_>>()
+            })
+            .unwrap_or_default();
         disks.push(Disk {
             name: optional_text(device.get("name")),
             path: optional_text(device.get("path")),
@@ -56,6 +88,7 @@ fn parse_disks(contents: &str) -> Result<Vec<Disk>, String> {
             read_only: device.get("ro").and_then(Value::as_bool).unwrap_or(false),
             filesystem: optional_text(device.get("fstype")),
             mountpoints,
+            partitions,
         });
     }
     Ok(disks)
@@ -177,12 +210,12 @@ mod tests {
 
     #[test]
     fn parses_only_whole_disks_and_preserves_mountpoints() {
-        let sample = r#"{"blockdevices":[{"name":"sda","path":"/dev/sda","size":500107862016,"type":"disk","model":"Example Drive","tran":"sata","rm":false,"ro":false,"fstype":null,"mountpoints":[null]},{"name":"sda1","path":"/dev/sda1","size":1000000,"type":"part","model":null,"tran":null,"rm":false,"ro":false,"fstype":"ntfs","mountpoints":["/mnt/windows"]}]}"#;
+        let sample = r#"{"blockdevices":[{"name":"sda","path":"/dev/sda","size":500107862016,"type":"disk","model":"Example Drive","tran":"sata","rm":false,"ro":false,"fstype":null,"mountpoints":[null],"children":[{"name":"sda1","path":"/dev/sda1","size":1000000,"type":"part","model":null,"tran":null,"rm":false,"ro":false,"fstype":"ntfs","mountpoints":["/mnt/windows"]}]},{"name":"sda1","path":"/dev/sda1","size":1000000,"type":"part","model":null,"tran":null,"rm":false,"ro":false,"fstype":"ntfs","mountpoints":["/mnt/windows"]}]}"#;
         let disks = parse_disks(sample).unwrap();
         assert_eq!(disks.len(), 1);
         assert_eq!(disks[0].path, "/dev/sda");
         assert_eq!(disks[0].mountpoints, "—");
-        assert_eq!(disks[0].model, "Example Drive");
+        assert_eq!(disks[0].model, "Example Drive");\n        assert_eq!(disks[0].partitions.len(), 1);\n        assert!(disks[0].partitions[0].contains("ntfs"));\n        assert!(disks[0].partitions[0].contains("/mnt/windows"));
     }
 
     #[test]
