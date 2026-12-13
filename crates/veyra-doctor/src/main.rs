@@ -11,6 +11,16 @@ enum State {
     Fail,
 }
 
+impl State {
+    fn label(self) -> &'static str {
+        match self {
+            Self::Pass => "pass",
+            Self::Warn => "warn",
+            Self::Fail => "fail",
+        }
+    }
+}
+
 struct Check {
     name: &'static str,
     state: State,
@@ -129,28 +139,88 @@ fn check_programs(path: &str) -> Vec<Check> {
     .collect()
 }
 
-fn print_checks(checks: &[Check]) -> (usize, usize, usize) {
-    let (mut passed, mut warnings, mut failed) = (0, 0, 0);
+fn counts(checks: &[Check]) -> (usize, usize, usize) {
+    checks.iter().fold((0, 0, 0), |(passed, warnings, failed), check| {
+        match check.state {
+            State::Pass => (passed + 1, warnings, failed),
+            State::Warn => (passed, warnings + 1, failed),
+            State::Fail => (passed, warnings, failed + 1),
+        }
+    })
+}
+
+fn print_checks(checks: &[Check]) {
     for check in checks {
-        let (tag, counter) = match check.state {
-            State::Pass => ("PASS", &mut passed),
-            State::Warn => ("WARN", &mut warnings),
-            State::Fail => ("FAIL", &mut failed),
-        };
-        *counter += 1;
-        println!("[{tag}] {:<20} {}", check.name, check.detail);
+        println!("[{}] {:<20} {}", check.state.label().to_uppercase(), check.name, check.detail);
     }
-    (passed, warnings, failed)
+}
+
+fn json_escape(value: &str) -> String {
+    let mut escaped = String::new();
+    for character in value.chars() {
+        match character {
+            '"' => escaped.push_str("\\\""),
+            '\\' => escaped.push_str("\\\\"),
+            '\n' => escaped.push_str("\\n"),
+            '\r' => escaped.push_str("\\r"),
+            '\t' => escaped.push_str("\\t"),
+            character if character.is_control() => {
+                escaped.push_str(&format!("\\u{:04x}", character as u32));
+            }
+            character => escaped.push(character),
+        }
+    }
+    escaped
+}
+
+fn print_json(checks: &[Check]) {
+    let (passed, warnings, failed) = counts(checks);
+    println!("{{");
+    println!("  \"checks\": [");
+    for (index, check) in checks.iter().enumerate() {
+        let comma = if index + 1 == checks.len() { "" } else { "," };
+        println!(
+            "    {{\"name\":\"{}\",\"status\":\"{}\",\"detail\":\"{}\"}}{}",
+            json_escape(check.name),
+            check.state.label(),
+            json_escape(&check.detail),
+            comma
+        );
+    }
+    println!("  ],");
+    println!(
+        "  \"summary\": {{\"passed\":{},\"warnings\":{},\"failed\":{}}}",
+        passed, warnings, failed
+    );
+    println!("}}");
 }
 
 fn main() {
+    let args: Vec<String> = env::args().skip(1).collect();
+    if args.iter().any(|arg| arg == "--help" || arg == "-h") {
+        println!("Veyra desktop diagnostics\n\nUsage: veyra-doctor [--json]\n\nOptions:\n  --json  Print machine-readable JSON\n  -h, --help  Show this help");
+        return;
+    }
+    if args.iter().any(|arg| arg != "--json") {
+        eprintln!("Unknown argument. Use --help for usage.");
+        std::process::exit(2);
+    }
+
     let path = env::var("PATH").unwrap_or_default();
     let mut checks = check_session();
     checks.extend(check_programs(&path));
-    println!("Veyra desktop diagnostics");
-    println!("Read-only checks; no settings or files will be changed.\n");
-    let (passed, warnings, failed) = print_checks(&checks);
-    println!("\nResult: {passed} passed · {warnings} warnings · {failed} failed");
+    let (_, _, failed) = counts(&checks);
+
+    if args.iter().any(|arg| arg == "--json") {
+        print_json(&checks);
+    } else {
+        println!("Veyra desktop diagnostics");
+        println!("Read-only checks; no settings or files will be changed.\n");
+        print_checks(&checks);
+        let (passed, warnings, failed) = counts(&checks);
+        println!("\nResult: {passed} passed · {warnings} warnings · {failed} failed");
+    }
+
     if failed > 0 {
         std::process::exit(1);
     }
@@ -158,7 +228,7 @@ fn main() {
 
 #[cfg(test)]
 mod tests {
-    use super::{executable_in, wayland_socket};
+    use super::{executable_in, json_escape, wayland_socket};
     use std::path::PathBuf;
 
     #[test]
@@ -188,5 +258,10 @@ mod tests {
             wayland_socket("/run/user/1000", "/tmp/wayland-1"),
             PathBuf::from("/tmp/wayland-1")
         );
+    }
+
+    #[test]
+    fn json_escape_handles_quotes_slashes_and_control_characters() {
+        assert_eq!(json_escape("a\\b\"c\n"), "a\\\\b\\\"c\\n");
     }
 }
