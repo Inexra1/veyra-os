@@ -62,7 +62,7 @@ lb config \
     --initramfs live-boot \
     --initsystem systemd \
     --binary-images iso-hybrid \
-    --debian-installer disabled \
+    --debian-installer none \
     --archive-areas "main contrib non-free-firmware" \
     --bootappend-live "boot=live components username=user hostname=veyra quiet"
 
