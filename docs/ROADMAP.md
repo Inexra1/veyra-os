@@ -51,7 +51,7 @@ This roadmap describes intended work, not completed features. Items are complete
 
 ## Milestone 4 — Packaging and images
 
-- [ ] Package Veyra applications as Debian packages
+- [x] Add a prototype Debian package builder for Veyra applications (CI package validation pending)
 - [ ] Create reproducible live-image build scripts
 - [ ] Test the image in a virtual machine
 - [ ] Test on supported physical hardware
