@@ -31,6 +31,10 @@ for required in labwc greetd foot pcmanfm mako live-boot live-config live-config
     }
 done
 
+grep -q 'greetd-config.toml.autologin.example' "$ROOT/packaging/build-deb.sh" || {
+    echo "Debian package must include the live autologin template." >&2
+    exit 1
+}
 sh -n "$ROOT/scripts/build-live-image.sh"
 sh -n "$HOOK"
 grep -q 'systemctl enable greetd.service' "$HOOK"
