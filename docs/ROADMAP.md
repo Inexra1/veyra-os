@@ -53,6 +53,7 @@ This roadmap describes intended work, not completed features. Items are complete
 
 - [x] Add a GTK4 installer preflight that reads boot mode, architecture, memory, disks and partition details without modifying them
 - [x] Add cautious read-only partition labels for EFI, likely Windows-related, encrypted, swap, mounted and unknown partitions
+- [x] Add per-disk review warnings for mounted, removable, read-only, EFI, possible Windows, encrypted and unknown layouts
 - [x] Document installer safety boundaries and future dual-boot requirements
 
 - [x] Add a prototype Debian package builder for Veyra applications (CI package validation pending)
