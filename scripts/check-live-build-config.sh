@@ -28,7 +28,7 @@ awk '
     END { exit bad }
 ' "$LIST"
 
-for required in labwc greetd foot pcmanfm mako-notifier libglib2.0-0t64 live-boot live-config live-config-systemd; do
+for required in labwc greetd foot pcmanfm mako-notifier libglib2.0-0t64 linux-image-amd64 live-boot live-config live-config-systemd; do
     grep -qx "$required" "$LIST" || {
         echo "Required live package missing: $required" >&2
         exit 1
@@ -42,7 +42,7 @@ grep -q 'greetd-config.toml.autologin.example' "$ROOT/packaging/build-deb.sh" ||
 
 # Keep the live boot username, greetd substitution and documented template aligned.
 BUILD_SCRIPT="$ROOT/scripts/build-live-image.sh"
-for required_option in --ignore-system-defaults --mode\ debian --distribution\ stable --mirror-bootstrap --mirror-chroot --mirror-binary --security\ false --keyring-packages --linux-flavours\ amd64 --linux-packages\ linux-image; do
+for required_option in --ignore-system-defaults --mode\ debian --distribution\ stable --mirror-bootstrap --mirror-chroot --mirror-binary --security\ false --keyring-packages --linux-packages\ none; do
     grep -Fq -- "$required_option" "$BUILD_SCRIPT" || {
         echo "Live build script is missing required Debian isolation option: $required_option" >&2
         exit 1
