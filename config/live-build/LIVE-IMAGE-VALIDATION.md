@@ -19,6 +19,15 @@ It boots the ISO's actual live kernel and initramfs, waits for
 kernel startup, live-media discovery, systemd startup and the display-manager
 service.
 
+The automated test profile allocates 4 GiB RAM, presents 2 virtual CPU cores
+with 2 threads per core (4 logical CPUs), and attaches a disposable 32 GiB
+QCOW2 disk with combined read/write throughput limited to 50,000,000 bytes per
+second. The memory capacity and CPU topology are configured; DDR3L voltage
+(1.2 V) and 1600 MT/s memory timings are not electrically or temporally
+emulated. QEMU TCG also cannot guarantee a hard 1.9 GHz execution-frequency
+ceiling. The requested 1.9 GHz value is therefore a host-hardware reference,
+not an enforced guest CPU speed limit.
+
 This test deliberately loads the kernel/initramfs directly, so it does **not**
 exercise the ISO bootloader or firmware path and does not prove that the
 graphical session is visually usable. A passing result is only a kernel and
