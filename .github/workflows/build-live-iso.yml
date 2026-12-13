@@ -144,6 +144,32 @@ jobs:
           test -n "$iso"
           sh scripts/test-live-kernel-boot.sh "$iso" target/live-build/qemu-session \
             2>&1 | tee "$RUNNER_TEMP/qemu-session.log"
+          python3 - "$RUNNER_TEMP/qemu-session.log" <<'PY' > "$RUNNER_TEMP/qemu-summary.txt"
+          from pathlib import Path
+          import re
+          import sys
+
+          text = Path(sys.argv[1]).read_text(errors="replace")
+          patterns = re.compile(
+              r"QEMU profile|QEMU CPU model|QEMU_graphical_session_startup_seconds|"
+              r"Captured Veyra QEMU framebuffer|VEYRA_GRAPHICAL_CHECK_|"
+              r"VEYRA_GRAPHICAL_SESSION_RESULT=|Guest_RAM_|Guest_CPU_|Guest_process_|"
+              r"QEMU_peak_host_|Host_RAM_|Host_CPU_",
+              re.IGNORECASE,
+          )
+          for line in text.splitlines():
+              if patterns.search(line):
+                  print(line)
+          PY
+          {
+            echo '### QEMU graphical-session verification and resource measurements'
+            cat "$RUNNER_TEMP/qemu-summary.txt"
+          } >> "$GITHUB_STEP_SUMMARY"
+          qemu_notice=$(tr '\r\n' '  ' < "$RUNNER_TEMP/qemu-summary.txt" | cut -c1-3000)
+          qemu_notice=${qemu_notice//%/%25}
+          qemu_notice=${qemu_notice//$'\r'/%0D}
+          qemu_notice=${qemu_notice//$'\n'/%0A}
+          echo "::notice title=Verified QEMU desktop and measurements::$qemu_notice"
         shell: bash
 
       - name: Verify ISO output and create build metadata
@@ -160,6 +186,16 @@ jobs:
           sh scripts/write-image-manifest.sh "$iso" target/live-build/BUILD-INFO.txt
           cat target/live-build/SHA256SUMS
           cat target/live-build/BUILD-INFO.txt
+          iso_name=$(basename "$iso")
+          iso_size=$(stat -c '%s' "$iso")
+          iso_sha256=$(awk 'NR == 1 { print $1 }' target/live-build/SHA256SUMS)
+          {
+            echo '### Verified ISO artifact'
+            printf -- '- Filename: `%s`\n' "$iso_name"
+            printf -- '- Size: %s bytes\n' "$iso_size"
+            printf -- '- SHA-256: `%s`\n' "$iso_sha256"
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "::notice title=Verified ISO metadata::filename=$iso_name size_bytes=$iso_size sha256=$iso_sha256"
         shell: bash
 
       - name: Report ISO or graphical-session failure context
