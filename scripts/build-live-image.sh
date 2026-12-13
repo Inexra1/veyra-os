@@ -56,8 +56,7 @@ lb config \
     --security false \
     --keyring-packages "debian-archive-keyring" \
     --architectures amd64 \
-    --linux-flavours amd64 \
-    --linux-packages linux-image \
+    --linux-packages none \
     --binary-images iso-hybrid \
     --debian-installer disabled \
     --archive-areas "main contrib non-free-firmware" \
