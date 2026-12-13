@@ -237,7 +237,7 @@ done
 
 log ""
 log "Brave GUI startup, local-page render, desktop entry and process resource test:"
-brave_output="$REPORT.brave-gui"
+brave_output="$APP_HOME/veyra-brave-gui.log"
 brave_html=/tmp/veyra-browser-smoke.html
 cat > "$brave_html" <<'HTML'
 <!doctype html>
@@ -276,7 +276,7 @@ runuser -u veyra-app-test -- env \
         done
         if [ -z "$ready_ms" ]; then
             kill -TERM "$timeout_pid" 2>/dev/null || true
-            pkill -u "$(id -u)" 2>/dev/null || true
+            pkill -TERM -u "$(id -u)" -x brave 2>/dev/null || true
             wait "$timeout_pid" 2>/dev/null || true
             cat "$browser_log"
             echo "FAIL: Brave did not create a window titled Veyra Browser Smoke within 45 seconds." >&2
@@ -297,7 +297,7 @@ runuser -u veyra-app-test -- env \
         printf "APP=brave window_startup_ms=%s process_tree_RSS_kB=%s process_tree_CPU_percent_by_process=%s\n" \
             "$startup_ms" "$process_rss_kb" "$process_cpu_percent"
         kill -TERM "$timeout_pid" 2>/dev/null || true
-        pkill -u "$(id -u)" 2>/dev/null || true
+        pkill -TERM -u "$(id -u)" -x brave 2>/dev/null || true
         wait "$timeout_pid" 2>/dev/null || true
         cat "$browser_log"
     ' veyra-brave-smoke brave-browser "$brave_html" \

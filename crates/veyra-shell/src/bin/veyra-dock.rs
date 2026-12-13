@@ -117,8 +117,7 @@ fn build_dock(application: &Application) {
         } else if let Ok(monitor) = gtk::gio::File::for_path(parent).monitor_directory(
             gtk::gio::FileMonitorFlags::WATCH_MOVES,
             None::<&gtk::gio::Cancellable>,
-        )
-        {
+        ) {
             let dock_for_pins = dock.clone();
             let pinned_for_events = Rc::clone(&pinned);
             let windows_for_pins = Rc::clone(&windows);
