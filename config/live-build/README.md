@@ -16,7 +16,10 @@ sudo sh scripts/build-live-image.sh
 
 The script creates its working tree under `target/live-build`, copies the
 Veyra application package and greetd hook into the live-build tree, configures
-Debian live-build to use the moving `stable` suite, and invokes `lb build`.
+Debian live-build to use the moving `stable` suite, explicitly selects Debian
+mode and Debian package mirrors, ignores host-level live-build defaults, and
+invokes `lb build`. This matters when building on Ubuntu-based CI runners:
+their system defaults must not redirect a Debian image build to Ubuntu.
 The image is configured for the Debian live user `user` and enables greetd to
 start the Veyra Wayland session automatically. If that session exits, greetd
 falls back to the text greeter. The Debian installer is deliberately disabled
@@ -45,6 +48,7 @@ recorded against an actual artifact.
 
 - amd64 only; other architectures are not configured.
 - The Debian suite is `stable`, so rebuilds can change as Debian stable moves.
+- Builds explicitly use Debian mirrors and ignore host live-build defaults.
 - Package availability and all dependency names still require validation on
   the actual target release.
 - The live session's greetd configuration, default live user, persistence,
