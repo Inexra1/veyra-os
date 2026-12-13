@@ -32,6 +32,12 @@
     <keybind key="W-i">
       <action name="Execute" command="veyra-settings"/>
     </keybind>
+    <keybind key="W-F2">
+      <action name="Execute" command="veyra-monitor"/>
+    </keybind>
+    <keybind key="W-F3">
+      <action name="Execute" command="foot -e veyra-doctor"/>
+    </keybind>
     <keybind key="W-r">
       <action name="Reconfigure"/>
     </keybind>
