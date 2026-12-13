@@ -33,6 +33,6 @@ in addition to the GLib/GIO development dependencies.
 
 This is an initial window prototype, not a finished shell component. Favorites,
 categories, original finished icon artwork, keyboard navigation polish,
-accessibility review, live catalog refresh, packaging, and testing in a real
-labwc Wayland session remain future work. The prototype has not yet been
+automatic catalog-change notifications, accessibility review, packaging,
+and testing in a real labwc Wayland session remain future work. The prototype has not yet been
 measured for RAM or startup time on the target low-end laptop.
