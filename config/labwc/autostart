@@ -1,15 +1,12 @@
 #!/bin/sh
-# Veyra labwc session startup.
-# Keep this list short; avoid launching unnecessary background processes.
-
+# Veyra labwc session startup. Keep startup lightweight.
+# The mako-notifier Debian package provides the 'mako' executable.
 if command -v mako >/dev/null 2>&1; then
     mako &
 fi
-
 if command -v veyra-panel >/dev/null 2>&1; then
     veyra-panel &
 fi
-
 if command -v veyra-dock >/dev/null 2>&1; then
     veyra-dock &
 fi
