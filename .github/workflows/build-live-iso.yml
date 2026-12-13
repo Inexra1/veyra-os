@@ -80,6 +80,12 @@ jobs:
                 | xargs apt-get install --yes --no-install-recommends /tmp/veyra.deb linux-image-amd64
             '
 
+      - name: Validate live-build configuration policy
+        run: |
+          set -eu
+          sh scripts/check-live-build-config.sh
+          grep -Fq -- '--apt-indices false' scripts/build-live-image.sh
+
       - name: Build live ISO
         run: sudo sh scripts/build-live-image.sh
 
