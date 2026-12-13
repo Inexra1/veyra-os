@@ -9,6 +9,7 @@ pub use system_status::{read_system_status, SystemStatus};
 pub mod workspaces;
 pub use workspaces::{activate_workspace, spawn_workspace_monitor, WorkspaceSnapshot};
 
+use gtk::glib::object::ObjectType;
 use gtk::{Application, ApplicationWindow};
 use std::path::Path;
 use std::process::Command;

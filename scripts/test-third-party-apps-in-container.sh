@@ -44,18 +44,10 @@ print(f"BRAVE_REPOSITORY_KEYRING_SIZE={len(keyring)} SHA256={actual_sha}")
 PY
 sh /tmp/configure-brave-apt-source.sh /packages/brave-browser-archive-keyring.gpg
 run_logged apt-get update
-log "Retaining upstream license/notice files despite minimal-container dpkg exclusions:"
-for dpkg_config in /etc/dpkg/dpkg.cfg /etc/dpkg/dpkg.cfg.d/*; do
-    [ -f "$dpkg_config" ] || continue
-    if grep -Fq 'path-exclude=/usr/share/doc/*' "$dpkg_config"; then
-        filtered_config="$dpkg_config.veyra-tmp.$$"
-        awk 'index($0, "path-exclude=/usr/share/doc/*") == 0 { print }' \
-            "$dpkg_config" > "$filtered_config"
-        mv "$filtered_config" "$dpkg_config"
-        log "DISABLED_DPKG_DOC_EXCLUSION=$dpkg_config"
-    fi
-done
-DEBIAN_FRONTEND=noninteractive run_logged apt-get install --yes \
+log "Overriding the minimal image's dpkg documentation exclusion for the vendor install:"
+DEBIAN_FRONTEND=noninteractive run_logged apt-get \
+    -o 'Dpkg::Options::=--path-include=/usr/share/doc/*' \
+    install --yes \
     /packages/wordcraft.deb /packages/gridcraft.deb /packages/deckcraft.deb \
     /packages/bluej.deb /packages/brave.deb
 

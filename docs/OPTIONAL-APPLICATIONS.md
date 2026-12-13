@@ -69,9 +69,9 @@ integration job.
 ## Verification performed by CI
 
 The `optional-apps` job in Rust CI is configured to run in a clean
-`debian:trixie-slim` container. It disables the base image's `/usr/share/doc`
-exclusion before installing vendor packages so upstream license files are
-actually present for inspection. It records package dependency fields and
+`debian:trixie-slim` container. It overrides the base image's dpkg
+`/usr/share/doc` exclusion during vendor installation so upstream license files
+are actually present for inspection. It records package dependency fields and
 installed versions, checks all manifest-listed license/notice files and desktop
 entries, validates desktop files, compiles and runs a small OpenJDK program,
 compiles Veyra's GLib/GIO application-catalog bridge, and exercises catalog
