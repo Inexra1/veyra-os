@@ -82,6 +82,10 @@ struct ProcessInfo {
     memory_kib: u64,
 }
 
+fn sort_processes(mut processes: Vec<ProcessInfo>, limit: usize) -> Vec<ProcessInfo> {
+    sort_processes(processes, limit)
+}
+
 fn read_top_processes(limit: usize) -> Vec<ProcessInfo> {
     let Ok(entries) = fs::read_dir("/proc") else {
         return Vec::new();
@@ -378,7 +382,8 @@ fn confirm_power_action(parent: &ApplicationWindow, action: &'static str, prompt
 #[cfg(test)]
 mod tests {
     use super::{
-        cpu_counters, cpu_usage, format_uptime, memory_values, read_top_processes, ProcessInfo,
+        cpu_counters, cpu_usage, format_uptime, memory_values, read_top_processes,
+        sort_processes, ProcessInfo,
     };
 
     #[test]
@@ -401,7 +406,7 @@ mod tests {
 
     #[test]
     fn process_sorting_prefers_highest_memory() {
-        let mut sample = vec![
+        let sample = vec![
             ProcessInfo {
                 pid: 22,
                 name: "small".to_owned(),
@@ -413,8 +418,9 @@ mod tests {
                 memory_kib: 900,
             },
         ];
-        sample.sort_by(|a, b| b.memory_kib.cmp(&a.memory_kib));
-        assert_eq!(sample[0].name, "large");
+        let sorted = sort_processes(sample, 1);
+        assert_eq!(sorted.len(), 1);
+        assert_eq!(sorted[0].name, "large");
     }
 
     #[test]
