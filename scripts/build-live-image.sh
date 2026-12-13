@@ -2,6 +2,12 @@
 # Prepare and build a Veyra Debian live ISO in target/live-build.
 # This script only writes inside the repository's target directory.
 set -eu
+umask 022
+
+if [ "$(id -u)" -ne 0 ]; then
+    echo "live-build needs root privileges. Build the .deb first, then run this script with sudo." >&2
+    exit 1
+fi
 
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 BUILD_DIR="$ROOT/target/live-build"
