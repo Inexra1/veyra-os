@@ -12,7 +12,7 @@ dbus-user-session
 # GTK desktop runtime
 libgtk-4-1
 libgtk4-layer-shell0
-libglib2.0-0
+libglib2.0-0t64
 libwayland-client0
 
 # Network and audio
