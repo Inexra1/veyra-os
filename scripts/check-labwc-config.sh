@@ -45,5 +45,17 @@ for index in range(1, 5):
     if ("SendToDesktop", str(index), "no") not in bindings.get(f"W-S-{index}", []):
         raise SystemExit(f"rc.xml: missing Super+Shift+{index} window move binding")
 
-print("labwc XML syntax, root elements and workspace shortcut checks passed.")
+for key, command in {
+    "W-F2": "veyra-monitor",
+    "W-F3": "foot -e veyra-doctor",
+}.items():
+    actions = bindings.get(key, [])
+    if not any(name == "Execute" for name, _, _ in actions):
+        raise SystemExit(f"rc.xml: missing {key} Veyra utility shortcut")
+    keybind = rc_tree.find(f"./keyboard/keybind[@key='{key}']")
+    execute = keybind.find("action") if keybind is not None else None
+    if execute is None or execute.get("command") != command:
+        raise SystemExit(f"rc.xml: {key} must execute {command}")
+
+print("labwc XML syntax, workspace and Veyra utility shortcut checks passed.")
 PY
