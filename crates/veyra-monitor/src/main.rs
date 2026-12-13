@@ -1,7 +1,7 @@
 use gtk::prelude::*;
 use gtk::{
-    Application, ApplicationWindow, Box as GtkBox, Button, Grid, Label, Orientation, ProgressBar,
-    ResponseType,
+    Application, ApplicationWindow, Box as GtkBox, Button, DropDown, Grid, Label, Orientation,
+    ProgressBar, ResponseType, SearchEntry,
 };
 use std::cell::Cell;
 use std::fs;
@@ -108,6 +108,19 @@ struct ProcessInfo {
     memory_kib: u64,
 }
 
+fn filter_processes(processes: Vec<ProcessInfo>, query: &str) -> Vec<ProcessInfo> {
+    let query = query.trim().to_lowercase();
+    if query.is_empty() {
+        return processes;
+    }
+    processes
+        .into_iter()
+        .filter(|process| {
+            process.name.to_lowercase().contains(&query) || process.pid.to_string().contains(&query)
+        })
+        .collect()
+}
+
 fn sort_processes(mut processes: Vec<ProcessInfo>, limit: usize) -> Vec<ProcessInfo> {
     processes.sort_by(|a, b| {
         b.memory_kib
@@ -118,7 +131,13 @@ fn sort_processes(mut processes: Vec<ProcessInfo>, limit: usize) -> Vec<ProcessI
     processes
 }
 
-fn read_top_processes(limit: usize) -> Vec<ProcessInfo> {
+fn sort_processes_by_pid(mut processes: Vec<ProcessInfo>, limit: usize) -> Vec<ProcessInfo> {
+    processes.sort_by_key(|process| process.pid);
+    processes.truncate(limit);
+    processes
+}
+
+fn read_processes() -> Vec<ProcessInfo> {
     let Ok(entries) = fs::read_dir("/proc") else {
         return Vec::new();
     };
@@ -144,8 +163,7 @@ fn read_top_processes(limit: usize) -> Vec<ProcessInfo> {
                 memory_kib,
             })
         })
-        .collect::<Vec<_>>();
-    sort_processes(processes, limit)
+        .collect::<Vec<_>>()
 }
 
 fn count_processes() -> usize {
@@ -276,10 +294,25 @@ fn build_window(application: &Application) {
     add_text_metric(&grid, "Uptime", &uptime_value, 5);
     add_text_metric(&grid, "Processes", &process_value, 6);
 
-    let process_heading = Label::new(Some("Top processes by memory"));
+    let process_heading = Label::new(Some("Processes"));
     process_heading.add_css_class("title-2");
     process_heading.set_halign(gtk::Align::Start);
     page.append(&process_heading);
+
+    let process_controls = GtkBox::new(Orientation::Horizontal, 8);
+    let process_search = SearchEntry::new();
+    process_search.set_placeholder_text(Some("Filter by process name or PID"));
+    process_search.set_hexpand(true);
+    let process_sort = DropDown::from_strings(&["Memory", "PID"]);
+    process_sort.set_tooltip_text(Some("Sort matching processes"));
+    process_controls.append(&process_search);
+    process_controls.append(&process_sort);
+    page.append(&process_controls);
+
+    let process_count_value = Label::new(Some("Waiting for process sample…"));
+    process_count_value.add_css_class("dim-label");
+    process_count_value.set_halign(gtk::Align::Start);
+    page.append(&process_count_value);
 
     let process_rows = GtkBox::new(Orientation::Vertical, 6);
     process_rows.set_vexpand(false);
@@ -326,6 +359,9 @@ fn build_window(application: &Application) {
     let load_value_tick = load_value.clone();
     let uptime_value_tick = uptime_value.clone();
     let process_value_tick = process_value.clone();
+    let process_search_tick = process_search.clone();
+    let process_sort_tick = process_sort.clone();
+    let process_count_tick = process_count_value.clone();
     let process_rows_tick = process_rows.clone();
 
     gtk::glib::timeout_add_seconds_local(2, move || {
@@ -383,7 +419,18 @@ fn build_window(application: &Application) {
         while let Some(child) = process_rows_tick.first_child() {
             process_rows_tick.remove(&child);
         }
-        for process in read_top_processes(8) {
+        let matching = filter_processes(read_processes(), process_search_tick.text().as_str());
+        let matching_count = matching.len();
+        let visible = if process_sort_tick.selected() == 1 {
+            sort_processes_by_pid(matching, 8)
+        } else {
+            sort_processes(matching, 8)
+        };
+        process_count_tick.set_text(&format!(
+            "Showing {} of {matching_count} matching processes",
+            visible.len()
+        ));
+        for process in visible {
             let row = GtkBox::new(Orientation::Horizontal, 12);
             let name = Label::new(Some(&format!("{}  ({})", process.name, process.pid)));
             name.set_halign(gtk::Align::Start);
@@ -452,8 +499,8 @@ fn confirm_power_action(parent: &ApplicationWindow, action: &'static str, prompt
 #[cfg(test)]
 mod tests {
     use super::{
-        cpu_counters, cpu_usage, format_uptime, memory_values, sort_processes, swap_values,
-        ProcessInfo,
+        cpu_counters, cpu_usage, filter_processes, format_uptime, memory_values, sort_processes,
+        sort_processes_by_pid, swap_values, ProcessInfo,
     };
 
     #[test]
@@ -515,6 +562,46 @@ mod tests {
         let sorted = sort_processes(sample, 1);
         assert_eq!(sorted.len(), 1);
         assert_eq!(sorted[0].name, "large");
+    }
+
+    #[test]
+    fn process_filter_matches_names_case_insensitively_and_pids() {
+        let sample = vec![
+            ProcessInfo {
+                pid: 1024,
+                name: "FileManager".to_owned(),
+                memory_kib: 100,
+            },
+            ProcessInfo {
+                pid: 2048,
+                name: "terminal".to_owned(),
+                memory_kib: 200,
+            },
+        ];
+
+        assert_eq!(filter_processes(sample.clone(), " file ").len(), 1);
+        assert_eq!(filter_processes(sample.clone(), "204")[0].pid, 2048);
+        assert_eq!(filter_processes(sample.clone(), "  ").len(), 2);
+        assert!(filter_processes(sample, "missing").is_empty());
+    }
+
+    #[test]
+    fn process_sorting_by_pid_is_ascending_and_limited() {
+        let sample = vec![
+            ProcessInfo {
+                pid: 22,
+                name: "second".to_owned(),
+                memory_kib: 800,
+            },
+            ProcessInfo {
+                pid: 11,
+                name: "first".to_owned(),
+                memory_kib: 100,
+            },
+        ];
+        let sorted = sort_processes_by_pid(sample, 1);
+        assert_eq!(sorted.len(), 1);
+        assert_eq!(sorted[0].pid, 11);
     }
 
     #[test]

@@ -158,4 +158,4 @@ Preserve current best-effort network/audio/battery indicators, but make each ind
 
 ## Current status
 
-This document records the approved direction and implementation plan only. It does not claim that the redesigned desktop has been implemented. The current desktop remains an early labwc/GTK4 prototype, and its graphical session still requires reliable live-session verification.
+This document records the approved direction and implementation plan; it does not claim that every target feature is complete. The active branch has passed Rust/package CI and a direct-kernel graphical QEMU live-session smoke test (see `ROADMAP.md` and `DESKTOP-IMPLEMENTATION-MATRIX.md`). Firmware-driven BIOS/UEFI boot, feature-specific interactive acceptance, visual review and physical hardware testing remain outstanding.

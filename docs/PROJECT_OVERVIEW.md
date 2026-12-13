@@ -101,7 +101,7 @@ The source is maintained in the [Veyra OS GitHub repository](https://github.com/
 
 The normal development checks include Rust formatting, Clippy, tests, workspace compilation, shell-script syntax checks, configuration validation and Debian package construction. The ISO workflow builds the Debian package, validates its declared runtime dependencies against Debian 13 Trixie, then invokes live-build and publishes the ISO with checksum and build metadata if all stages succeed.
 
-A successful package build does not prove that the complete desktop boots. A successful ISO build must still be followed by a virtual-machine boot test, then separate hardware testing.
+A successful package build does not prove that the complete desktop boots. The current ISO has passed a direct-kernel graphical QEMU smoke test; full BIOS/UEFI bootloader startup, feature-specific interactive testing and physical hardware validation remain separate gates.
 
 ## Safety and installation status
 
@@ -121,12 +121,12 @@ A future installer must have explicit user confirmation, clear disk identity inf
 
 ## Roadmap
 
-1. Complete package and live-image validation.
-2. Generate the first live ISO and verify its checksum and build metadata.
-3. Boot the image in a disposable virtual machine with no host disks or shared folders.
-4. Validate login, session startup, panel, dock, launcher, settings, notifications, workspaces, networking, audio and power actions.
-5. Measure memory use, startup time and responsiveness.
+1. Preserve the verified direct-kernel QEMU live-session baseline and keep Rust/package CI passing.
+2. Complete feature-specific interactive checks for launcher, settings persistence, workspaces, pinned-app activation, notifications and status actions.
+3. Test full ISO boot through BIOS and UEFI bootloaders in disposable virtual machines.
+4. Review visuals, keyboard navigation, scaling and accessibility at multiple resolutions.
+5. Measure startup, memory use and responsiveness on supported physical hardware, distinct from QEMU metrics.
 6. Improve the installer only after the live system is dependable; test all disk-writing behaviour in disposable virtual machines first.
-7. Run separate tests on supported physical hardware and document known limitations before any public release.
+7. Document limitations and complete release qualification before any public release.
 
 See [ROADMAP.md](ROADMAP.md), [ARCHITECTURE.md](ARCHITECTURE.md), [DESIGN.md](DESIGN.md) and [COMPATIBILITY.md](COMPATIBILITY.md) for the more detailed project plans.

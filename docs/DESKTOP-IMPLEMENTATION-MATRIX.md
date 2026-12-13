@@ -10,9 +10,9 @@ acceptance work remains tracked below.
 
 | Plan requirement | Active implementation | Dependency / test | Status |
 | --- | --- | --- | --- |
-| Debian 13 Trixie, systemd, greetd and Debian kernel | Existing live-build scripts, package lists and greetd hooks remain the base | `scripts/check-live-build-config.sh`; dependency-resolution job; real ISO workflow | Foundation preserved; full build/boot pending |
-| labwc as initial Wayland compositor | `config/labwc/*`, `scripts/veyra-session` | `scripts/check-labwc-config.sh`, `scripts/test-veyra-session.sh`, live session | Preserved; live behavior pending |
-| Rust/GTK4 applications, launcher, settings, monitor and doctor | Existing workspace plus `veyra-appearance` shared integration | `cargo fmt`, Clippy, workspace tests/build and Debian package job | Passed in Rust CI run 49140320278 |
+| Debian 13 Trixie, systemd, greetd and Debian kernel | Existing live-build scripts, package lists and greetd hooks remain the base | `scripts/check-live-build-config.sh`; dependency-resolution job; real ISO workflow | Build and direct-kernel graphical session passed in runs 49140320278 and 49140320147; firmware boot pending |
+| labwc as initial Wayland compositor | `config/labwc/*`, `scripts/veyra-session` | `scripts/check-labwc-config.sh`, `scripts/test-veyra-session.sh`, live session | Configuration checks and QEMU live session passed; interactive window-management behavior pending |
+| Rust/GTK4 applications, launcher, settings, monitor and doctor | Existing workspace plus `veyra-appearance` shared integration | `cargo fmt`, Clippy, workspace tests/build and Debian package job | Passed in Rust CI run 49140320278; this branch adds monitor process filtering/sorting with unit coverage (current local verification pending) |
 | Foot, PCManFM and Mako remain; no heavy compositor replacement | Existing package list and session configuration | package/config checks and live session | Preserved; hardware/session validation pending |
 | No copied Apple or third-party brand assets, fake global menu, or mandatory effects | Veyra geometric mark and typed color tokens; no global-menu claims; no blur/continuous animation | docs, source review, package asset checks | Policy reflected in source; visual review pending |
 
@@ -28,11 +28,11 @@ acceptance work remains tracked below.
 
 | Requirement | Mapping | Dependencies / tests | Status |
 | --- | --- | --- | --- |
-| Veyra menu and active application identification; do not fake global menus | Veyra `MenuButton`; active label from the existing wlroots foreign-toplevel protocol, resolved through installed GIO entries | GTK4, existing `wayland-client`/`wayland-protocols-wlr`, GIO; launcher-core unit test | Implemented in source; compile/live check pending |
-| Center clock and calendar popover | GTK `MenuButton` + `Calendar`; saved locale/12h/24h formats | GTK4/GLib; appearance-core clock unit test | Implemented in source; keyboard/live check pending |
-| Network/audio/battery/resource and notification controls | NM editor, pavucontrol, System Monitor, Mako `makoctl`; unavailable controls are disabled/labelled | Existing Debian packages; status unit tests; session/manual tests | Implemented in source; action success on target still pending |
-| Workspace controls | Existing `ext-workspace-v1` monitor and background activation; popover keeps panel compact | Existing Wayland protocol dependencies; shell-core tests | Existing foundation refined; compositor behavior pending |
-| Dock, launcher handoff, stable pins and running activation | GIO desktop IDs for all installed apps; running-window protocol and activation fallback; pin-file watch | GLib/GIO, existing wlroots protocol; shell-core tests and C catalog integration test | Implemented in source; compile/live check pending |
+| Veyra menu and active application identification; do not fake global menus | Veyra `MenuButton`; active label from the existing wlroots foreign-toplevel protocol, resolved through installed GIO entries | GTK4, existing `wayland-client`/`wayland-protocols-wlr`, GIO; launcher-core unit test | Implemented in source; Rust/package CI and baseline QEMU session passed; feature-specific interaction pending |
+| Center clock and calendar popover | GTK `MenuButton` + `Calendar`; saved locale/12h/24h formats | GTK4/GLib; appearance-core clock unit test | Implemented in source; Rust/package CI passed; keyboard/live interaction pending |
+| Network/audio/battery/resource and notification controls | NM editor, pavucontrol, System Monitor, Mako `makoctl`; unavailable controls are disabled/labelled | Existing Debian packages; status unit tests; session/manual tests | Source and package baseline pass; QEMU session smoke passed; hardware/service-specific action checks pending |
+| Workspace controls | Existing `ext-workspace-v1` monitor and background activation; popover keeps panel compact | Existing Wayland protocol dependencies; shell-core tests | Source tests and baseline QEMU session passed; compositor-specific interaction remains unverified |
+| Dock, launcher handoff, stable pins and running activation | GIO desktop IDs for all installed apps; running-window protocol and activation fallback; pin-file watch | GLib/GIO, existing wlroots protocol; shell-core tests and C catalog integration test | Rust/package CI and catalog integration test passed; end-to-end launcher/pin interaction pending |
 | Keyboard focus, names and tooltips | GTK default button focus, launcher arrows/Enter/Escape, accessible labels/tooltips | GTK4; launcher-core tests; keyboard-only manual gate | Source implemented; live accessibility review pending |
 | Compact-screen handling | Workspace controls and menu actions are grouped in popovers; dock has a compact density mode | GTK4; settings tests and screenshots | Source implemented; two-resolution screenshot gate pending |
 
@@ -40,7 +40,7 @@ acceptance work remains tracked below.
 
 | Requirement | Mapping | Verification / status |
 | --- | --- | --- |
-| Shared light/dark/system theme and Veyra accent tokens | `veyra-appearance` applies typed per-user settings and updates running GTK apps through a directory monitor | Settings-core serialization tests; GTK package build; live contrast tests | Implemented in source; build/visual test pending |
+| Shared light/dark/system theme and Veyra accent tokens | `veyra-appearance` applies typed per-user settings and updates running GTK apps through a directory monitor | Settings-core serialization tests; GTK package build; live contrast tests | Rust/package CI passed; live contrast and theme propagation review pending |
 | Conservative borders, focus, hover and compact dock; no default magnification | Shared GTK CSS; subtle Veyra mark/glyphs; Reduce Motion turns off the short optional hover transition | GTK/theme tests; screenshot review | Implemented in source; visual verification pending |
 | Original wallpapers and finished icon artwork | No copied assets are added; existing neutral Veyra glyphs remain | Asset/source review | Finished wallpaper/icon artwork remains future work |
 | Labwc titlebar radius/shadows | No new configuration is exposed until target labwc options are tested | Debian package/version and live compositor test required | Not implemented; explicitly not claimed |
@@ -49,7 +49,7 @@ acceptance work remains tracked below.
 
 | Requirement | Mapping | Verification / status |
 | --- | --- | --- |
-| Persist settings safely per user and preserve older motion-only TOML | Typed `DesktopSettings`, safe defaults, atomic `settings.toml` replacement | TOML round-trip/legacy-file tests | Implemented in source; compile pending |
+| Persist settings safely per user and preserve older motion-only TOML | Typed `DesktopSettings`, safe defaults, atomic `settings.toml` replacement | TOML round-trip/legacy-file tests | Core tests and package build passed in Rust CI; live persistence across logout/login pending |
 | Make available settings change the actual shell | GTK theme/accent, clock format, resource-summary visibility, dock density and pin updates | Settings-core tests, file-monitor behavior, live logout/login | Implemented in source; running-session verification pending |
 | Expose only implemented controls | Settings UI offers implemented GTK/shell preferences; unsupported blur, transparency, wallpaper and labwc decoration controls are explained, not presented as working | Manual Settings review | Source implemented; visual review pending |
 | Real status control surfaces | Network/audio settings tools, System Monitor power controls, Mako dismiss/restore commands | Config tests plus interactive live-session checks | Launch wiring implemented; target behavior pending |
@@ -87,5 +87,6 @@ acceptance work remains tracked below.
 The optional-app SHA-256 values were taken from official GitHub release-asset
 metadata and are checked after download. Detached OpenPGP signature validation
 is not implemented. No optional package is currently embedded in the minimal
-live ISO. Package download/install/launch outcomes remain pending until the
-branch's CI job runs; source metadata alone is not treated as verification.
+live ISO. Package download, installation, dependency checks and smoke launches
+passed in optional-app CI run 49140320278. Full BlueJ project workflows and
+other interactive app acceptance remain manual and pending.
