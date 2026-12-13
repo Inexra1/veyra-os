@@ -19,7 +19,11 @@ struct Check {
 
 impl Check {
     fn new(name: &'static str, state: State, detail: impl Into<String>) -> Self {
-        Self { name, state, detail: detail.into() }
+        Self {
+            name,
+            state,
+            detail: detail.into(),
+        }
     }
 }
 
@@ -36,35 +40,63 @@ fn wayland_socket(runtime: &str, display: &str) -> PathBuf {
 }
 
 fn shown(value: &str) -> &str {
-    if value.is_empty() { "—" } else { value }
+    if value.is_empty() {
+        "—"
+    } else {
+        value
+    }
 }
 
 fn check_session() -> Vec<Check> {
     let mut checks = Vec::new();
     let session_type = env::var("XDG_SESSION_TYPE").unwrap_or_default();
     if session_type == "wayland" {
-        checks.push(Check::new("Session type", State::Pass, "Wayland session detected"));
+        checks.push(Check::new(
+            "Session type",
+            State::Pass,
+            "Wayland session detected",
+        ));
     } else {
-        checks.push(Check::new("Session type", State::Fail, format!("Expected Wayland, found {}", shown(&session_type))));
+        checks.push(Check::new(
+            "Session type",
+            State::Fail,
+            format!("Expected Wayland, found {}", shown(&session_type)),
+        ));
     }
 
     let desktop = env::var("XDG_CURRENT_DESKTOP").unwrap_or_default();
     if desktop.to_lowercase().contains("veyra") {
         checks.push(Check::new("Desktop identity", State::Pass, desktop));
     } else {
-        checks.push(Check::new("Desktop identity", State::Warn, format!("Veyra identity not set ({})", shown(&desktop))));
+        checks.push(Check::new(
+            "Desktop identity",
+            State::Warn,
+            format!("Veyra identity not set ({})", shown(&desktop)),
+        ));
     }
 
     let runtime = env::var("XDG_RUNTIME_DIR").unwrap_or_default();
     let display = env::var("WAYLAND_DISPLAY").unwrap_or_default();
     if display.is_empty() || (!display.starts_with('/') && runtime.is_empty()) {
-        checks.push(Check::new("Wayland socket", State::Fail, "WAYLAND_DISPLAY or required runtime directory is missing"));
+        checks.push(Check::new(
+            "Wayland socket",
+            State::Fail,
+            "WAYLAND_DISPLAY or required runtime directory is missing",
+        ));
     } else {
         let socket = wayland_socket(&runtime, &display);
         if socket.exists() {
-            checks.push(Check::new("Wayland socket", State::Pass, format!("{} is present", socket.display())));
+            checks.push(Check::new(
+                "Wayland socket",
+                State::Pass,
+                format!("{} is present", socket.display()),
+            ));
         } else {
-            checks.push(Check::new("Wayland socket", State::Fail, format!("{} was not found", socket.display())));
+            checks.push(Check::new(
+                "Wayland socket",
+                State::Fail,
+                format!("{} was not found", socket.display()),
+            ));
         }
     }
     checks
@@ -136,16 +168,25 @@ mod tests {
 
     #[test]
     fn wayland_socket_path_handles_default_display() {
-        assert_eq!(wayland_socket("/run/user/1000", "wayland-0"), PathBuf::from("/run/user/1000/wayland-0"));
+        assert_eq!(
+            wayland_socket("/run/user/1000", "wayland-0"),
+            PathBuf::from("/run/user/1000/wayland-0")
+        );
     }
 
     #[test]
     fn wayland_socket_path_handles_custom_display_name() {
-        assert_eq!(wayland_socket("/tmp/runtime", "custom"), PathBuf::from("/tmp/runtime/wayland-custom"));
+        assert_eq!(
+            wayland_socket("/tmp/runtime", "custom"),
+            PathBuf::from("/tmp/runtime/wayland-custom")
+        );
     }
 
     #[test]
     fn absolute_wayland_socket_path_is_preserved() {
-        assert_eq!(wayland_socket("/run/user/1000", "/tmp/wayland-1"), PathBuf::from("/tmp/wayland-1"));
+        assert_eq!(
+            wayland_socket("/run/user/1000", "/tmp/wayland-1"),
+            PathBuf::from("/tmp/wayland-1")
+        );
     }
 }
