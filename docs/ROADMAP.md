@@ -51,6 +51,9 @@ This roadmap describes intended work, not completed features. Items are complete
 
 ## Milestone 4 — Packaging and images
 
+- [x] Add a GTK4 installer preflight that reads boot mode and lists disks without modifying them
+- [x] Document installer safety boundaries and future dual-boot requirements
+
 - [x] Add a prototype Debian package builder for Veyra applications (CI package validation pending)
 - [x] Add an initial Debian live-build package list, build script and CI structural checks
 - [x] Configure the live image to start Veyra through greetd as the live user
