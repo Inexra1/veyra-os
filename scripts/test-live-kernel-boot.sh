@@ -83,6 +83,13 @@ qemu_pid=$!
             awk -v n="$rss" -v m="$max_rss" 'BEGIN { exit !(n > m) }' && max_rss=$rss
             awk -v n="$cpu" -v m="$max_cpu" 'BEGIN { exit !(n > m) }' && max_cpu=$cpu
         fi
+        {
+            echo "VEYRA_QEMU_HOST_METRICS"
+            echo "QEMU_peak_host_RSS_kB=$max_rss"
+            echo "QEMU_peak_host_CPU_percent=$max_cpu"
+            echo "NOTE=Host-side QEMU process metrics; not guest RAM/CPU percentages."
+        } > "$host_metrics.tmp"
+        mv "$host_metrics.tmp" "$host_metrics"
         sleep 5
     done
     {

@@ -34,8 +34,7 @@ chmod 0755 /usr/local/sbin/veyra-qemu-resource-report
 cat > /etc/systemd/system/veyra-qemu-resource-report.service <<'EOF'
 [Unit]
 Description=Veyra QEMU guest resource report
-After=graphical.target greetd.service
-Wants=graphical.target
+After=greetd.service
 
 [Service]
 Type=oneshot
