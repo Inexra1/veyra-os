@@ -59,7 +59,8 @@ lb config \
     --apt-recommends false \
     --keyring-packages "debian-archive-keyring" \
     --architectures amd64 \
-    --linux-packages none \
+    --linux-packages linux-image \
+    --linux-flavours amd64 \
     --initramfs live-boot \
     --initsystem systemd \
     --binary-images iso-hybrid \
