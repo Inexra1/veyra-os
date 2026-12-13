@@ -101,6 +101,8 @@ for app in manifest["apps"]:
     print(f"SHA256={digest}")
     print(f"Depends: {depends or '(none)'}")
     print(f"Recommends: {recommends or '(none)'}")
+    if app.get("license_source_url"):
+        print("LICENSE_SOURCE_URL=" + app["license_source_url"])
     for path in app["license_files"]:
         resolved_path = path
         if not os.path.isfile(resolved_path) and os.path.isfile(path + ".gz"):
