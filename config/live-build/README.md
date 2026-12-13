@@ -15,9 +15,17 @@ sudo sh scripts/build-live-image.sh
 ```
 
 The script creates its working tree under `target/live-build`, copies the
-Veyra application package into the local chroot package pool, configures
+Veyra application package and greetd hook into the live-build tree, configures
 Debian live-build to use the moving `stable` suite, and invokes `lb build`.
-The ISO output remains inside that build directory.
+The image is configured for the Debian live user `user` and enables greetd to
+start the Veyra Wayland session automatically. If that session exits, greetd
+falls back to the text greeter. The ISO output remains inside that build directory.
+
+A manual GitHub Actions workflow named **Build Veyra live ISO** is also
+available under Actions. Run it with **Run workflow** to build on a GitHub
+runner and upload the ISO plus SHA-256 checksum as a short-lived artifact.
+This workflow is intentionally manual because image builds are large and slow.
+The first successful artifact still needs to be boot-tested in a virtual machine.
 
 ## Current limits
 
