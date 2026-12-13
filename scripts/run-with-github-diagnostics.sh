@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Run one command, retaining its output and surfacing its tail as check annotations
-# when GitHub Actions logs are otherwise unavailable to reviewers.
+# Run one command, retaining its output and surfacing a concise failure tail as
+# a single GitHub annotation when raw Actions logs are unavailable to reviewers.
 set -euo pipefail
 
 if [ "$#" -lt 2 ]; then
@@ -20,12 +20,11 @@ set -e
 
 if [ "$status" -ne 0 ]; then
     printf '::group::Failure output for %s (exit %s)\n' "$label" "$status"
-    while IFS= read -r line; do
-        line=${line//%/%25}
-        line=${line//$'\r'/%0D}
-        line=${line//$'\n'/%0A}
-        printf '::error title=%s::%s\n' "$label" "$line"
-    done < <(tail -n 50 "$log_file")
+    diagnostic=$(tail -n 30 "$log_file")
+    diagnostic=${diagnostic//%/%25}
+    diagnostic=${diagnostic//$'\r'/%0D}
+    diagnostic=${diagnostic//$'\n'/%0A}
+    printf '::error title=%s::%s\n' "$label" "$diagnostic"
     printf '::endgroup::\n'
 fi
 
