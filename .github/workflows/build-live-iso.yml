@@ -77,7 +77,7 @@ jobs:
               apt-get update
               install -D -m 0644 /tmp/veyra-init.pref.chroot /etc/apt/preferences.d/veyra-init
               awk "!/^[[:space:]]*#/ && NF { print }" /tmp/veyra.list.chroot \
-                | xargs apt-get install --yes --no-install-recommends /tmp/veyra.deb
+                | xargs apt-get install --yes --no-install-recommends /tmp/veyra.deb linux-image-amd64
             '
 
       - name: Build live ISO
