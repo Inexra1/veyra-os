@@ -46,14 +46,18 @@ jobs:
       - name: Build live ISO
         run: sudo sh scripts/build-live-image.sh
 
-      - name: Verify ISO output and create checksum
+      - name: Verify ISO output and create build metadata
         run: |
           set -eu
-          find target/live-build -maxdepth 1 -type f -name '*.iso' -size +0c -print
+          # live-build runs as root; return ownership so later artifact steps can read/write safely.
+          sudo chown -R "$(id -u):$(id -g)" target/live-build
           iso=$(find target/live-build -maxdepth 1 -type f -name '*.iso' -size +0c -print -quit)
           test -n "$iso"
+          test -s "$iso"
           sha256sum "$iso" > target/live-build/SHA256SUMS
+          sh scripts/write-image-manifest.sh "$iso" target/live-build/BUILD-INFO.txt
           cat target/live-build/SHA256SUMS
+          cat target/live-build/BUILD-INFO.txt
 
       - name: Upload ISO artifact
         uses: actions/upload-artifact@v4
@@ -62,5 +66,6 @@ jobs:
           path: |
             target/live-build/*.iso
             target/live-build/SHA256SUMS
+            target/live-build/BUILD-INFO.txt
           if-no-files-found: error
           retention-days: 7
