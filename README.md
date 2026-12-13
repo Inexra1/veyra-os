@@ -1,45 +1,53 @@
 # Veyra OS
 
-Veyra is a planned lightweight, Debian-based Linux distribution with a Rust-powered desktop experience.
+A lightweight Debian-based Linux distribution with a Rust-powered desktop.
 
-> **Status:** Early development scaffold. This repository is not yet a bootable operating system or installer.
+> **Development status:** Early prototype. Veyra is not yet a verified bootable operating system or installer.
+
+## What is Veyra?
+
+Veyra combines Debian's maintained Linux foundation with an original graphical Wayland desktop. Its goal is a coherent, responsive experience for everyday computers, including older hardware. Veyra-specific desktop applications are primarily written in Rust and use GTK4 where appropriate.
+
+**Read the complete introduction:** [Project Overview](docs/PROJECT_OVERVIEW.md)
 
 ## Initial design
 
-- Base: Debian minimal
-- Kernel: Linux (upstream Debian kernel initially)
+- Base: Debian stable
+- Kernel: upstream Debian Linux kernel
 - Init/service manager: systemd
 - Display protocol: Wayland
 - Compositor: labwc
-- Custom applications: Rust, using GTK4/Relm4 selectively
+- Custom applications: Rust, with GTK4/Relm4
 - Terminal: Foot
 - File manager: PCManFM
 - Notifications: Mako
 - Login manager: greetd
-- Filesystem: ext4
-- Target architecture: x86_64
-- Primary hardware target: older laptops and desktops, including systems with 4 GB RAM
+- Initial architecture: amd64 (x86_64)
+- Initial filesystem target: ext4
 
-## Memory goal
+## Performance goal
 
-The project aims to keep the idle desktop lightweight. An idle-memory target below 1 GB is a design goal, not a measured result or guarantee. Every milestone must be measured on real hardware.
+Veyra aims to keep the desktop lightweight. An idle-memory target below 1 GiB is a design goal only; it has not been measured or guaranteed.
 
 ## Repository layout
 
-- `crates/`: Rust workspace applications and libraries
-- `config/`: desktop and system configuration templates
-- `docs/`: architecture, development and testing notes
-- `scripts/`: helper scripts for developers
-- `packaging/`: prototype Debian application-package build
+- `crates/`: Rust applications and shared libraries
+- `config/`: desktop and system configuration
+- `data/`: desktop entries and original visual assets
+- `docs/`: project overview, architecture, design, development and testing notes
+- `scripts/`: validation and build helpers
+- `packaging/`: Debian application-package builder
 
-## Development status
+## Current development status
 
-The first milestone is a small Rust workspace and documented Debian development environment. The repository now includes an initial GTK4 desktop shell, launcher, settings application, system monitor, read-only `veyra-doctor` session diagnostics, and a prototype Debian package builder. The live image also includes a Veyra-styled Mako notification configuration. An initial Debian live-image configuration and a manual GitHub Actions ISO build workflow are now included. A read-only GTK4 installer preflight can display boot mode, architecture, memory, disks and partition details; it cannot install or modify storage. The generated image still needs a successful cloud build, virtual-machine boot test, write-capable installer and hardware validation.
+The repository contains initial GTK4 panel and dock applications, a launcher, settings application, system monitor, read-only diagnostics utility, installer preflight, Debian packaging and a GitHub Actions live-image workflow. Some desktop integrations still require live-session validation. The ISO build has not yet completed successfully, and no write-capable installer is available.
 
-## Safety and installation
+See the [roadmap](docs/ROADMAP.md) for completed and outstanding milestones. Do not treat a checked-in prototype or configuration file as proof that a feature has been tested on a running desktop.
 
-Do not run partitioning, formatting or installer scripts from this repository on a computer containing important data. Dual-boot installation instructions will be documented separately and must be reviewed against the machine's actual disk layout.
+## Safety
+
+Installer preflight is read-only and does not modify disks. Do not run unreviewed partitioning or formatting commands on a computer containing important data. Any future installer must be tested in disposable virtual machines before real-device use.
 
 ## License
 
-The project license has not yet been selected. Until one is added, the source is published for inspection but should not be assumed to grant broad reuse rights.
+A project license has not yet been selected. Until one is added, do not assume that this repository grants broad reuse rights.
