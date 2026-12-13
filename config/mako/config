@@ -1,0 +1,17 @@
+# Veyra notification appearance.
+font=Sans 10
+background-color=#202633
+text-color=#f2f5fa
+border-color=#7185a8
+border-size=1
+border-radius=10
+padding=12
+margin=12
+width=340
+height=120
+default-timeout=5000
+ignore-timeout=0
+max-visible=4
+anchor=top-right
+layer=overlay
+sort=+time
