@@ -25,7 +25,7 @@ wireplumber
 pavucontrol
 
 # Explicit hardware firmware packages. Automatic firmware discovery is disabled
-# because Ubuntu live-build 3.0~a57 requests a non-existent suite-root Contents index.
+# to keep the firmware set explicit across live-build versions.
 firmware-linux
 firmware-iwlwifi
 firmware-realtek
