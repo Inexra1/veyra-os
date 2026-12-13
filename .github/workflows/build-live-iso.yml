@@ -152,8 +152,11 @@ jobs:
           iso=$(find target/live-build -maxdepth 1 -type f -name '*.iso' -size +0c -print -quit)
           test -n "$iso"
           test -s "$iso"
-          sha256sum "$iso" > target/live-build/SHA256SUMS
-          (cd target/live-build && sha256sum -c SHA256SUMS)
+          (
+            cd target/live-build
+            sha256sum "$(basename "$iso")" > SHA256SUMS
+            sha256sum -c SHA256SUMS
+          )
           sh scripts/write-image-manifest.sh "$iso" target/live-build/BUILD-INFO.txt
           cat target/live-build/SHA256SUMS
           cat target/live-build/BUILD-INFO.txt
