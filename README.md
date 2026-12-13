@@ -2,7 +2,7 @@
 
 A lightweight Debian-based Linux distribution with a native desktop built primarily in Rust, with selective C and C++.
 
-> **Development status:** Early prototype. Veyra is not yet a verified bootable operating system or installer.
+> **Development status:** Early prototype. The active branch has a verified live ISO and graphical QEMU session smoke test; full BIOS/UEFI bootloader startup, interactive desktop usability, hardware support, and a write-capable installer are not yet verified.
 
 ## What is Veyra?
 
@@ -40,7 +40,7 @@ Veyra aims to keep the desktop lightweight. An idle-memory target below 1 GiB is
 
 ## Current development status
 
-The repository contains GTK4 panel and dock applications, a launcher, settings application, system monitor, read-only diagnostics utility, installer preflight, Debian packaging and a GitHub Actions live-image workflow. The workflow is configured to inspect ISO contents and run a QEMU live-kernel graphical-session smoke test, but this branch has not established a successful native build or graphical ISO test. Full BIOS/UEFI bootloader startup, interactive desktop usability and hardware testing remain outstanding. No write-capable installer is available.
+The repository contains GTK4 panel and dock applications, a launcher, settings application, system monitor, read-only diagnostics utility, installer preflight, Debian packaging and a GitHub Actions live-image workflow. Rust/package CI and a live ISO graphical QEMU session smoke test have passed on the active development branch. The ISO's kernel/initramfs was tested directly; full BIOS/UEFI bootloader startup, interactive desktop usability and hardware testing remain outstanding. No write-capable installer is available.
 
 See the [roadmap](docs/ROADMAP.md) for completed and outstanding milestones. Do not treat a checked-in prototype or configuration file as proof that a feature has been tested on a running desktop.
 

@@ -8,7 +8,7 @@ Veyra is not a new kernel or a Linux system written entirely from scratch. It co
 
 The visual direction takes inspiration from the simplicity and spatial organization of modern desktop environments, while retaining its own identity, interface, icons and implementation. Veyra does not intend to copy another operating system or reuse third-party application branding.
 
-> **Development status:** Veyra is an early prototype. The repository contains desktop applications, configuration, packaging and live-image build infrastructure, but a successful bootable ISO and a tested installer have not yet been verified.
+> **Development status:** Veyra is an early prototype. Rust/package CI and a live ISO graphical QEMU session smoke test have passed on the active development branch. Full BIOS/UEFI bootloader startup, interactive desktop usability, hardware support and a write-capable installer remain unverified.
 
 ## Project goals
 
@@ -75,11 +75,11 @@ The desktop configuration also includes named workspaces, keyboard shortcuts, no
 
 Veyra aims for a restrained desktop layout with a slim top panel, centered bottom dock, searchable application launcher, consistent appearance and motion settings, original Veyra icons, keyboard shortcuts, multiple workspaces, reduced-motion support and clear confirmations for power actions.
 
-The design is a work in progress. A configured feature should not be described as fully working until it has been built and tested in a live desktop session.
+The design is a work in progress. A configured feature should not be described as fully working until it has been built and tested in a live desktop session. The current ISO's kernel/initramfs was booted directly by QEMU; this confirms a graphical live session, not firmware-driven BIOS/UEFI bootloader startup or interactive acceptance.
 
 ## Performance philosophy
 
-The project is intended to work well on older laptops and desktops. An idle-memory target below 1 GiB is an aspiration, not a measured result or guarantee. Performance must be measured on identified hardware with a documented resolution, service set, startup state and memory-measurement method.
+The project is intended to work well on older laptops and desktops. An idle-memory target below 1 GiB remains an aspiration, not a guarantee. The known-good CI/QEMU baseline reported about 423 MiB guest RAM used and 2.3% guest CPU busy after two minutes idle, with desktop readiness around 100 seconds. These are virtualized CI measurements, not physical-hardware results. Future reports should state machine profile, resolution, service set, startup state and sampling window, and distinguish guest used/available memory from host QEMU RSS/CPU.
 
 Veyra will prefer a small number of purposeful background services, low-frequency status polling and established system components over unnecessary custom daemons.
 
@@ -111,12 +111,11 @@ A future installer must have explicit user confirmation, clear disk identity inf
 
 ## Current limitations
 
-- A successfully generated and verified live ISO has not yet been established.
-- The desktop has not been confirmed to boot and run as a complete session in a virtual machine.
-- Panel, dock, launcher and compositor protocol behaviour still needs live-session testing.
-- Hardware indicators, power actions, login behaviour and shutdown need validation.
+- A live ISO was built and structurally verified; its kernel/initramfs booted directly in QEMU to a graphical session. Firmware-driven BIOS/UEFI bootloader paths remain unverified.
+- The QEMU session verified greetd, labwc, the Wayland/DRM session, Veyra panel and dock, Mako, a nonblank 1280×800 framebuffer and idle stability. Interactive usability and input workflows still need validation.
+- Hardware indicators, power actions on real devices, login behavior across firmware paths and shutdown need further validation.
 - No write-capable installer is available.
-- Idle RAM, boot time, disk footprint and responsiveness have not been measured on target hardware.
+- CI/QEMU measurements exist, but idle performance and responsiveness still need measurements on target hardware.
 - Wine/Bottles session lifecycle integration remains planned.
 - The project's release/versioning policy and license still need to be selected.
 

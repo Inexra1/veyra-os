@@ -1,9 +1,10 @@
 # Desktop plan — implementation and verification map
 
 This matrix maps [`MAC_DESKTOP_PLAN.md`](MAC_DESKTOP_PLAN.md) to the active
-branch. It is an implementation map, not a completion statement.
-Source changes in this branch still need Rust CI, package construction and an
-actual graphical-session run. The QEMU graphical-session issue is unresolved.
+branch. It is an implementation map, not a completion statement. Rust CI,
+package construction and the direct-kernel graphical QEMU session have passed
+in runs 49140320278 and 49140320147. Firmware, interactive and hardware
+acceptance work remains tracked below.
 
 ## Foundations retained (plan decision / explicit non-goal)
 
@@ -11,7 +12,7 @@ actual graphical-session run. The QEMU graphical-session issue is unresolved.
 | --- | --- | --- | --- |
 | Debian 13 Trixie, systemd, greetd and Debian kernel | Existing live-build scripts, package lists and greetd hooks remain the base | `scripts/check-live-build-config.sh`; dependency-resolution job; real ISO workflow | Foundation preserved; full build/boot pending |
 | labwc as initial Wayland compositor | `config/labwc/*`, `scripts/veyra-session` | `scripts/check-labwc-config.sh`, `scripts/test-veyra-session.sh`, live session | Preserved; live behavior pending |
-| Rust/GTK4 applications, launcher, settings, monitor and doctor | Existing workspace plus `veyra-appearance` shared integration | `cargo fmt`, Clippy, workspace tests/build and Debian package job | Source changes pending CI compilation |
+| Rust/GTK4 applications, launcher, settings, monitor and doctor | Existing workspace plus `veyra-appearance` shared integration | `cargo fmt`, Clippy, workspace tests/build and Debian package job | Passed in Rust CI run 49140320278 |
 | Foot, PCManFM and Mako remain; no heavy compositor replacement | Existing package list and session configuration | package/config checks and live session | Preserved; hardware/session validation pending |
 | No copied Apple or third-party brand assets, fake global menu, or mandatory effects | Veyra geometric mark and typed color tokens; no global-menu claims; no blur/continuous animation | docs, source review, package asset checks | Policy reflected in source; visual review pending |
 
@@ -59,15 +60,15 @@ actual graphical-session run. The QEMU graphical-session issue is unresolved.
 | Requirement | Mapping | Verification / status |
 | --- | --- | --- |
 | Avoid UI-thread waits and high-frequency polling | System snapshots run on a low-frequency worker; workspace/toplevel monitors are event-driven; GTK timers drain local channels | Rust review/tests; live CPU report | Source implemented; measurements pending |
-| Measure idle guest and host separately after settling | QEMU guest reporter waits two minutes; host QEMU RSS/CPU sampled independently; framebuffer checked | `scripts/test-live-kernel-boot.sh`, `scripts/veyra-qemu-graphical-test` | Test tooling is present; no actual successful graphical QEMU report yet |
-| Exercise optional app package dependencies and resources | Pinned package manifest, clean Debian 13 dependency install, OpenJDK and GIO discovery/launch, Xvfb smoke, GNU-time RSS reports | `scripts/test-third-party-apps.sh` and CI artifact | Test tooling is present; CI has not run on this branch yet |
-| Fix report/timeout failures before claiming QEMU success | Failure context and QEMU session logs are uploaded; direct-kernel test has a bounded timeout | ISO workflow | Prior failure unresolved; only actual CI boot can settle it |
+| Measure idle guest and host separately after settling | QEMU guest reporter waits two minutes; host QEMU RSS/CPU sampled independently; framebuffer checked | `scripts/test-live-kernel-boot.sh`, `scripts/veyra-qemu-graphical-test` | Passed in ISO/QEMU run 49140320147; baseline values and QEMU limitations are recorded in `ROADMAP.md` |
+| Exercise optional app package dependencies and resources | Pinned package manifest, clean Debian 13 dependency install, OpenJDK and GIO discovery/launch, Xvfb smoke, GNU-time RSS reports | `scripts/test-third-party-apps.sh` and CI artifact | Passed in Rust/optional-app CI run 49140320278; interactive app workflows remain pending |
+| Fix report/timeout failures before claiming QEMU success | Failure context and QEMU session logs are uploaded; direct-kernel test has a bounded timeout | ISO workflow | The direct-kernel graphical QEMU check passed in run 49140320147; full firmware boot remains a separate test |
 
 ## Phase F — release validation
 
 | Requirement | Mapping | Status |
 | --- | --- | --- |
-| Real build/package, ISO contents and graphical session | CI build plus `scripts/verify-live-image.sh` and `scripts/test-live-kernel-boot.sh`; preserve artifacts | Pending on this branch; no successful result claimed |
+| Real build/package, ISO contents and graphical session | CI build plus `scripts/verify-live-image.sh` and `scripts/test-live-kernel-boot.sh`; preserve artifacts | Rust/package CI and ISO structure plus direct-kernel graphical QEMU test passed (runs 49140320278 and 49140320147); full firmware startup and interactive acceptance remain pending |
 | Full ISO BIOS and UEFI bootloader paths | Manual VM tests separate from direct kernel test | Pending |
 | Visual/interactive input, multi-resolution screenshots, keyboard-only and accessibility review | `config/live-build/LIVE-IMAGE-VALIDATION.md` and shell docs | Pending |
 | Physical Wi-Fi/audio/Bluetooth/suspend/battery/scaling | Hardware test matrix | Pending |

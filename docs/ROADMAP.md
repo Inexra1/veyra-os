@@ -2,6 +2,15 @@
 
 This roadmap describes intended work, not completed features. Items are complete only after code, documentation and relevant tests are committed.
 
+## Verified baseline (active development branch)
+
+- Baseline commit: `0ad6f086915e2d5b68c876b8932bdf248d10ef3a` (`arena/01dac408-veyra-os`).
+- Rust/package and optional-application CI passed: [run 49140320278](https://github.com/Inexra1/veyra-os/actions/runs/49140320278).
+- Live ISO build, structural verification and graphical direct-kernel QEMU test passed: [run 49140320147](https://github.com/Inexra1/veyra-os/actions/runs/49140320147).
+- ISO: `live-image-amd64.hybrid.iso`, 676,331,520 bytes; SHA-256 `4ee71884ac7245708d25a7a6668a30d3ed426e690584c81c604214dcfe0c20c`.
+- QEMU verified the live user, greetd, labwc, Wayland/DRM session identity, Veyra panel and dock, Mako, nonblank 1280×800 framebuffer, two-minute idle stability and no desktop-related segfaults. The kernel/initramfs was booted directly, so firmware-driven BIOS/UEFI bootloader startup is not verified.
+- Guest baseline after idle: 4,015,392 kB total and 3,581,872 kB available (433,520 kB used, about 423 MiB); CPU busy 2.3% over 5 seconds. Host QEMU peak RSS was 2,391,068 kB and peak CPU 367.6% of one logical CPU. Startup readiness was about 100 seconds. These are CI/QEMU values, not physical hardware measurements. The TCG profile cannot enforce a requested CPU frequency or emulate physical DDR3L timings.
+
 ## Milestone 0 — Repository foundation
 
 - [x] Establish the Rust workspace
@@ -20,14 +29,14 @@ This roadmap describes intended work, not completed features. Items are complete
 ## Milestone 2 — Wayland session prototype
 
 - [x] Draft base and recommended Debian package manifests
-- [ ] Verify package availability and dependencies on the selected Debian release
+- [x] Verify package availability and dependencies on Debian 13 Trixie in CI
 - [x] Add an initial labwc configuration (keyboard shortcuts, menu and session environment)
 - [x] Draft password-based and optional automatic greetd login configurations
 - [x] Add a Veyra session startup wrapper and CI smoke test
-- [ ] Verify greetd session startup and shutdown
-- [ ] Test panel/dock layer placement, Mako, Foot and PCManFM integration
+- [x] Verify live greetd session startup and graphical shell startup in direct-kernel QEMU (shutdown paths still require broader acceptance)
+- [x] Test panel/dock, Mako and base live-session integration in QEMU; full interactive workflows for Foot/PCManFM remain pending
 - [ ] Verify panel exclusive-zone behavior with maximized windows and multiple monitors
-- [ ] Record idle RAM and boot measurements
+- [x] Record CI/QEMU idle RAM, CPU, host QEMU usage and session startup measurements (physical hardware measurements remain pending)
 
 ## Milestone 3 — Veyra desktop applications
 
@@ -68,8 +77,8 @@ This roadmap describes intended work, not completed features. Items are complete
 - [x] Configure the live image to start Veyra through greetd as the live user
 - [x] Add a manual GitHub Actions cloud ISO build workflow with checksum and artifact upload
 - [x] Attach ISO version, architecture, byte size, SHA-256 and source-commit metadata to cloud build artifacts
-- [ ] Produce and verify a reproducible live ISO
-- [ ] Test the image in a virtual machine
+- [x] Produce and structurally verify a live ISO; checksum and artifact metadata are recorded (byte-for-byte reproducibility remains to be established)
+- [x] Test graphical live session in QEMU by direct kernel/initramfs boot (firmware bootloader paths remain pending)
 - [ ] Test on supported physical hardware
 - [ ] Publish checksums and installation documentation
 

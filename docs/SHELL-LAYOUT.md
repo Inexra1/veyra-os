@@ -88,11 +88,11 @@ verified in a running session before they are offered.
 
 ## Remaining acceptance gates
 
-The code has not been compiled or visually reviewed in this checkout. Rust
-formatting, Clippy, unit tests and Debian package construction must pass before
-claiming a build. The live-session CI must then verify panel/dock startup and
-capture a nonblank frame. Separate review must test both low and common
-resolutions, contrast, scaling, keyboard-only navigation, actual network/audio
-settings launches, Mako actions, pinned-app activation and session logout. Full
-BIOS/UEFI boot and physical hardware remain separate acceptance gates; no
-successful graphical QEMU boot is claimed until CI actually records one.
+Rust formatting, Clippy, tests, Debian package construction and a direct-kernel
+live-session graphical QEMU run passed in CI runs 49140320278 and 49140320147.
+The QEMU run verified panel/dock startup and a nonblank frame. Separate review
+must still test low and common resolutions, contrast, scaling, keyboard-only
+navigation, actual network/audio settings launches, Mako actions, pinned-app
+activation and session logout. Full BIOS/UEFI boot and physical hardware remain
+separate acceptance gates; the direct-kernel test does not verify firmware-
+driven bootloader startup.
