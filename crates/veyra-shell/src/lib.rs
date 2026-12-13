@@ -74,10 +74,10 @@ pub fn launch_with_args(program: &str, args: &[&str]) -> bool {
 }
 
 /// Update a panel label using a saved clock-format preference.
-pub fn update_clock(label: &gtk::Label, format: ClockFormat) {
+pub fn update_clock(button: &gtk::MenuButton, format: ClockFormat) {
     let value = gtk::glib::DateTime::now_local()
         .ok()
         .and_then(|now| veyra_appearance::format_clock(&now, format))
         .unwrap_or_else(|| "Time unavailable".to_owned());
-    label.set_text(&value);
+    button.set_label(&value);
 }
