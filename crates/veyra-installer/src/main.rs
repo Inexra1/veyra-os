@@ -112,11 +112,25 @@ fn parse_disks(contents: &str) -> Result<Vec<Disk>, String> {
     Ok(disks)
 }
 
+fn total_memory_gib(contents: &str) -> Option<f64> {
+    let kib = contents.lines().find_map(|line| {
+        let mut fields = line.split_whitespace();
+        (fields.next()? == "MemTotal:").then(|| fields.next()?.parse::<u64>().ok())?
+    })?;
+    Some(kib as f64 / 1_048_576.0)
+}
+
+fn read_total_memory_gib() -> Option<f64> {
+    let contents = std::fs::read_to_string("/proc/meminfo").ok()?;
+    total_memory_gib(&contents)
+}
+
 fn read_disks() -> Result<Vec<Disk>, String> {
     let output = Command::new("lsblk")
         .args([
             "--json",
             "--bytes",
+            "--tree",
             "--output",
             "NAME,PATH,SIZE,TYPE,MODEL,TRAN,RM,RO,FSTYPE,MOUNTPOINTS",
         ])
@@ -168,6 +182,17 @@ fn build_window(app: &Application) {
     let boot = Label::new(Some(&format!("Boot mode: {}", boot_mode())));
     boot.set_halign(gtk::Align::Start);
     page.append(&boot);
+
+    let architecture = Label::new(Some(&format!("Architecture: {}", std::env::consts::ARCH)));
+    architecture.set_halign(gtk::Align::Start);
+    page.append(&architecture);
+
+    let memory = read_total_memory_gib()
+        .map(|gib| format!("Installed memory: {gib:.1} GiB"))
+        .unwrap_or_else(|| "Installed memory: unavailable".to_owned());
+    let memory_label = Label::new(Some(&memory));
+    memory_label.set_halign(gtk::Align::Start);
+    page.append(&memory_label);
 
     let disk_title = Label::new(Some("Detected storage devices"));
     disk_title.add_css_class("title-2");
@@ -245,7 +270,7 @@ fn append_row(list: &ListBox, text: &str) {
 
 #[cfg(test)]
 mod tests {
-    use super::{format_bytes, parse_disks};
+    use super::{format_bytes, parse_disks, total_memory_gib};
 
     #[test]
     fn parses_only_whole_disks_and_preserves_partition_details() {
