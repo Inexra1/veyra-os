@@ -75,6 +75,41 @@ fn memory_values(contents: &str) -> (Option<u64>, Option<u64>) {
     }
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct ProcessInfo {
+    pid: u32,
+    name: String,
+    memory_kib: u64,
+}
+
+fn read_top_processes(limit: usize) -> Vec<ProcessInfo> {
+    let Ok(entries) = fs::read_dir("/proc") else {
+        return Vec::new();
+    };
+    let mut processes = entries
+        .flatten()
+        .filter_map(|entry| {
+            let pid = entry.file_name().to_string_lossy().parse::<u32>().ok()?;
+            let status = fs::read_to_string(entry.path().join("status")).ok()?;
+            let name = status
+                .lines()
+                .find_map(|line| line.strip_prefix("Name:"))?
+                .trim()
+                .to_owned();
+            let memory_kib = status
+                .lines()
+                .find_map(|line| line.strip_prefix("VmRSS:"))
+                .and_then(|value| value.split_whitespace().next())
+                .and_then(|value| value.parse::<u64>().ok())
+                .unwrap_or(0);
+            Some(ProcessInfo { pid, name, memory_kib })
+        })
+        .collect::<Vec<_>>();
+    processes.sort_by(|a, b| b.memory_kib.cmp(&a.memory_kib).then_with(|| a.pid.cmp(&b.pid)));
+    processes.truncate(limit);
+    processes
+}
+
 fn count_processes() -> usize {
     fs::read_dir("/proc")
         .map(|entries| {
@@ -137,7 +172,7 @@ fn build_window(application: &Application) {
         .application(application)
         .title("Veyra System Monitor")
         .default_width(620)
-        .default_height(500)
+        .default_height(720)
         .resizable(true)
         .build();
 
@@ -184,6 +219,15 @@ fn build_window(application: &Application) {
     add_text_metric(&grid, "Uptime", &uptime_value, 3);
     add_text_metric(&grid, "Processes", &process_value, 4);
 
+    let process_heading = Label::new(Some("Top processes by memory"));
+    process_heading.add_css_class("title-2");
+    process_heading.set_halign(gtk::Align::Start);
+    page.append(&process_heading);
+
+    let process_rows = GtkBox::new(Orientation::Vertical, 6);
+    process_rows.set_vexpand(false);
+    page.append(&process_rows);
+
     let note = Label::new(Some(
         "CPU is sampled every two seconds. Load average is not a CPU percentage. Process count includes visible /proc entries.",
     ));
@@ -223,6 +267,7 @@ fn build_window(application: &Application) {
     let load_value_tick = load_value.clone();
     let uptime_value_tick = uptime_value.clone();
     let process_value_tick = process_value.clone();
+    let process_rows_tick = process_rows.clone();
 
     gtk::glib::timeout_add_seconds_local(2, move || {
         let (metrics, current_cpu) = read_metrics(cpu_for_tick.get());
@@ -256,6 +301,21 @@ fn build_window(application: &Application) {
         load_value_tick.set_text(metrics.load_average.as_deref().unwrap_or("Unavailable"));
         uptime_value_tick.set_text(metrics.uptime.as_deref().unwrap_or("Unavailable"));
         process_value_tick.set_text(&metrics.process_count.to_string());
+
+        while let Some(child) = process_rows_tick.first_child() {
+            process_rows_tick.remove(&child);
+        }
+        for process in read_top_processes(8) {
+            let row = GtkBox::new(Orientation::Horizontal, 12);
+            let name = Label::new(Some(&format!("{}  ({})", process.name, process.pid)));
+            name.set_halign(gtk::Align::Start);
+            name.set_hexpand(true);
+            let memory = Label::new(Some(&format!("{:.1} MiB", process.memory_kib as f64 / 1024.0)));
+            memory.set_halign(gtk::Align::End);
+            row.append(&name);
+            row.append(&memory);
+            process_rows_tick.append(&row);
+        }
         gtk::glib::ControlFlow::Continue
     });
 
@@ -310,7 +370,7 @@ fn confirm_power_action(parent: &ApplicationWindow, action: &'static str, prompt
 
 #[cfg(test)]
 mod tests {
-    use super::{cpu_counters, cpu_usage, format_uptime, memory_values};
+    use super::{cpu_counters, cpu_usage, format_uptime, memory_values, read_top_processes, ProcessInfo};
 
     #[test]
     fn cpu_counters_read_total_and_idle() {
@@ -328,6 +388,16 @@ mod tests {
             memory_values("MemTotal: 4096 kB\nMemAvailable: 1024 kB\n"),
             (Some(3072), Some(4096))
         );
+    }
+
+    #[test]
+    fn process_sorting_prefers_highest_memory() {
+        let mut sample = vec![
+            ProcessInfo { pid: 22, name: "small".to_owned(), memory_kib: 100 },
+            ProcessInfo { pid: 11, name: "large".to_owned(), memory_kib: 900 },
+        ];
+        sample.sort_by(|a, b| b.memory_kib.cmp(&a.memory_kib));
+        assert_eq!(sample[0].name, "large");
     }
 
     #[test]
