@@ -144,6 +144,9 @@ jobs:
           test -n "$iso"
           sh scripts/test-live-kernel-boot.sh "$iso" target/live-build/qemu-session \
             2>&1 | tee "$RUNNER_TEMP/qemu-session.log"
+          test -s target/live-build/qemu-session/VEYRA-QEMU-host-system-metrics.txt
+          cat target/live-build/qemu-session/VEYRA-QEMU-host-system-metrics.txt \
+            | tee -a "$RUNNER_TEMP/qemu-session.log"
           python3 - "$RUNNER_TEMP/qemu-session.log" <<'PY' > "$RUNNER_TEMP/qemu-summary.txt"
           from pathlib import Path
           import re
