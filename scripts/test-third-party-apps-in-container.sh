@@ -50,6 +50,8 @@ DEBIAN_FRONTEND=noninteractive run_logged apt-get \
     install --yes \
     /packages/wordcraft.deb /packages/gridcraft.deb /packages/deckcraft.deb \
     /packages/bluej.deb /packages/brave.deb
+sh /tmp/install-third-party-app-docs.sh \
+    "$MANIFEST" /packages /tmp/check-third-party-app-manifest.py
 
 for command_name in wordcraft gridcraft deckcraft bluej brave-browser; do
     command -v "$command_name" >/dev/null 2>&1 || {

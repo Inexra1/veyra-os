@@ -53,7 +53,7 @@
       "size_bytes": 112844680,
       "package": "deckcraft",
       "version_prefix": "0.20.0",
-      "license": "MIT OR Apache-2.0; bundled third-party materials are documented in the package NOTICE and ATTRIBUTION files",
+      "license": "MIT OR Apache-2.0; the upstream Debian package includes NOTICE and bundled font licenses; its source ATTRIBUTION.md is installed separately from the pinned upstream commit",
       "desktop_id": "ai.storyteller.deckcraft.desktop",
       "binary": "deckcraft",
       "license_files": [
@@ -104,6 +104,18 @@
     "sha256": "c85e85aa3d1783ffaa649ee8dbbc22af7f87192d304602d37e3018226b394788",
     "size_bytes": 3724
   },
+  "supplemental_docs": [
+    {
+      "id": "deckcraft-attribution",
+      "repository": "storytold/deckcraft",
+      "ref": "99f845c691382f9d6e38d224cd19b617ac49096d",
+      "path": "ATTRIBUTION.md",
+      "asset": "deckcraft-ATTRIBUTION.md",
+      "sha256": "c395395d128256a48f7eee32d8c083f9d4f4f4e0df4cbd224cf6f915c512b0f8",
+      "size_bytes": 13023,
+      "destination": "/usr/share/doc/deckcraft/ATTRIBUTION.md"
+    }
+  ],
   "openjdk": {
     "package": "default-jdk",
     "source": "Debian 13 Trixie APT archive",

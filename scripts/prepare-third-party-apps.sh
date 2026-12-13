@@ -1,7 +1,7 @@
 #!/bin/sh
-# Download the five pinned x86_64 Debian assets and Brave's official APT key.
-# App archives are checked against committed GitHub release-asset hashes; the
-# keyring is fetched over HTTPS and its digest is logged for diagnostics.
+# Download the five pinned x86_64 Debian assets, separately pinned DeckCraft
+# attribution document, and Brave's official APT key. All staged files are
+# checked against committed size and SHA-256 pins.
 set -eu
 
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
@@ -76,6 +76,48 @@ PY
 )
 EOF
 
+while IFS="$(printf '\t')" read -r document_id repository ref source_path asset expected_sha expected_size; do
+    [ -n "$document_id" ] || continue
+    destination="$OUTPUT_DIR/$asset"
+    temporary="$destination.part.$$"
+    url="https://api.github.com/repos/$repository/contents/$source_path?ref=$ref"
+
+    if [ -s "$destination" ] \
+        && [ "$(wc -c < "$destination" | tr -d ' ')" = "$expected_size" ] \
+        && printf '%s  %s\n' "$expected_sha" "$destination" | sha256sum --check --status; then
+        echo "Using verified cached upstream document: $document_id"
+    else
+        rm -f "$destination" "$temporary"
+        echo "Downloading pinned upstream document: $repository@$ref / $source_path"
+        "$CURL" --fail --location --retry 3 --retry-delay 2 \
+            --connect-timeout 20 --max-time 120 \
+            --header 'Accept: application/vnd.github.raw' \
+            --output "$temporary" "$url"
+        [ "$(wc -c < "$temporary" | tr -d ' ')" = "$expected_size" ] || {
+            echo "$document_id: downloaded byte size does not match the reviewed source pin." >&2
+            rm -f "$temporary"
+            exit 1
+        }
+        printf '%s  %s\n' "$expected_sha" "$temporary" | sha256sum --check
+        mv "$temporary" "$destination"
+    fi
+    printf 'VERIFIED_SUPPLEMENTAL_DOC=%s SIZE_BYTES=%s SHA256=%s\n' \
+        "$document_id" "$expected_size" "$expected_sha"
+done <<EOF
+$(python3 - "$MANIFEST" <<'PY'
+import json
+import sys
+
+with open(sys.argv[1], encoding="utf-8") as stream:
+    manifest = json.load(stream)
+for document in manifest["supplemental_docs"]:
+    print("\t".join(str(document[key]) for key in (
+        "id", "repository", "ref", "path", "asset", "sha256", "size_bytes",
+    )))
+PY
+)
+EOF
+
 KEYRING_DESTINATION="$OUTPUT_DIR/brave-browser-archive-keyring.gpg"
 KEYRING_TEMPORARY="$KEYRING_DESTINATION.part.$$"
 while IFS="$(printf '\t')" read -r keyring_url expected_sha expected_size; do
@@ -112,4 +154,4 @@ print("\t".join(str(keyring[key]) for key in ("url", "sha256", "size_bytes")))
 PY
 )
 EOF
-echo "Pinned third-party Debian packages and Brave's pinned repository keyring are staged in $OUTPUT_DIR. No packages have been installed."
+echo "Pinned third-party Debian packages, DeckCraft attribution document and Brave keyring are staged in $OUTPUT_DIR. No packages have been installed."

@@ -130,8 +130,10 @@ impl Dispatch<ZwlrForeignToplevelHandleV1, ()> for MonitorState {
 
 fn state_contains_active(bytes: &[u8]) -> bool {
     bytes
-        .chunks_exact(4)
-        .any(|value| u32::from_le_bytes([value[0], value[1], value[2], value[3]]) == 2)
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .any(|value| u32::from_le_bytes(*value) == 2)
 }
 
 /// Start a lightweight Wayland event thread. Snapshots are sent after the

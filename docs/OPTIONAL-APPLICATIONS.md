@@ -12,19 +12,23 @@ sudo sh scripts/install-third-party-apps.sh
 The first command downloads the pinned official GitHub release assets in
 [`packaging/third-party-apps.json`](../packaging/third-party-apps.json), checks
 the committed SHA-256 digest and byte size, and checks each Debian package's
-name, version and architecture. It also stages Brave's official APT archive
-keyring below the ignored `target/` directory and verifies its committed
-SHA-256 digest and byte size. No packages are installed by this command.
+name, version and architecture. It also stages DeckCraft's `ATTRIBUTION.md`
+from its pinned upstream commit because the pinned `.deb`'s `NOTICE` refers to
+that document but the `.deb` omits it. The source document is checked against
+its own committed SHA-256 digest and byte size. Brave's official APT archive
+keyring is staged and checked the same way. No packages are installed by this
+command.
 
-The second command verifies the cached app-package hashes again, asks for
-confirmation, installs Debian's `default-jdk`, configures Brave's stable APT
-source with a repository-scoped `Signed-By` keyring, and lets APT resolve the
-vendor dependencies. The Brave keyring is fetched from Brave's official HTTPS
-endpoint and checked against the committed size and SHA-256 pin; APT then
-validates repository metadata against that key. This adds the official Brave
-source for future browser updates. The installer requires working Debian APT
-configuration and network access. The optional bundle is not built into the
-live ISO by default.
+The second command verifies the cached package and supplemental-document hashes
+before asking for confirmation, installs Debian's `default-jdk`, configures
+Brave's stable APT source with a repository-scoped `Signed-By` keyring, and lets
+APT resolve vendor dependencies. After package installation, it places the
+verified DeckCraft attribution document in `/usr/share/doc/deckcraft/`. The
+Brave keyring is fetched from Brave's official HTTPS endpoint and checked
+against the committed size and SHA-256 pin; APT then validates repository
+metadata against that key. This adds the official Brave source for future
+browser updates. The installer requires working Debian APT configuration and
+network access. The optional bundle is not built into the live ISO by default.
 
 After installation, the applications' official desktop entries are discovered
 by Veyra Launcher and can be pinned in **Veyra Settings → Dock favourites**.
@@ -40,7 +44,7 @@ identity and principal licensing terms:
 | --- | --- | --- | --- |
 | WordCraft | 0.21.0 | `wordcraft` | MIT OR Apache-2.0; upstream `NOTICE`, `ATTRIBUTION.md`, fonts and bundled third-party notices are retained |
 | GridCraft | 0.20.0 | `gridcraft` | MIT OR Apache-2.0; upstream `NOTICE`, `ATTRIBUTION.md` and bundled notices are retained |
-| DeckCraft | 0.20.0 | `deckcraft` | MIT OR Apache-2.0; upstream `NOTICE`, `ATTRIBUTION.md` and bundled notices are retained |
+| DeckCraft | 0.20.0 | `deckcraft` | MIT OR Apache-2.0; upstream `NOTICE` and bundled font licenses are retained; the `ATTRIBUTION.md` source at the pinned upstream commit is installed separately because this `.deb` omits it |
 | BlueJ | 6.0.1 | `bluej` | GPL version 2 with Classpath Exception; upstream third-party license text is retained |
 | Brave Browser | 1.101.63 | `brave-browser` | MPL-2.0 source with separate Chromium/bundled-component notices; upstream Debian copyright file is retained |
 | OpenJDK | Debian Trixie `default-jdk` | Debian APT | Installed from the configured Debian archive; BlueJ's bundled runtime is separate |
@@ -71,10 +75,12 @@ integration job.
 The `optional-apps` job in Rust CI is configured to run in a clean
 `debian:trixie-slim` container. It overrides the base image's dpkg
 `/usr/share/doc` exclusion during vendor installation so upstream license files
-are actually present for inspection. It records package dependency fields and
-installed versions, checks all manifest-listed license/notice files and desktop
-entries, validates desktop files, compiles and runs a small OpenJDK program,
-compiles Veyra's GLib/GIO application-catalog bridge, and exercises catalog
+are actually present for inspection. Because the pinned DeckCraft `.deb` omits
+the `ATTRIBUTION.md` referenced by its `NOTICE`, CI installs the separately
+pinned source copy and verifies its hash. The job records package dependency
+fields and installed versions, checks all manifest-listed license/notice files
+and desktop entries, validates desktop files, compiles and runs a small OpenJDK
+program, compiles Veyra's GLib/GIO application-catalog bridge, and exercises catalog
 discovery and launch requests for all five vendor apps. It also checks that the
 Brave repository uses `Signed-By` and that its key is not left globally trusted.
 The job then checks that the four GTK/Java desktop programs remain alive in a

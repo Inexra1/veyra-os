@@ -17,6 +17,19 @@ BRAVE_APT_KEYRING = {
     "size_bytes": 3_724,
 }
 
+SUPPLEMENTAL_DOCS = [
+    {
+        "id": "deckcraft-attribution",
+        "repository": "storytold/deckcraft",
+        "ref": "99f845c691382f9d6e38d224cd19b617ac49096d",
+        "path": "ATTRIBUTION.md",
+        "asset": "deckcraft-ATTRIBUTION.md",
+        "sha256": "c395395d128256a48f7eee32d8c083f9d4f4f4e0df4cbd224cf6f915c512b0f8",
+        "size_bytes": 13_023,
+        "destination": "/usr/share/doc/deckcraft/ATTRIBUTION.md",
+    }
+]
+
 EXPECTED = {
     "wordcraft": {
         "repository": "storytold/wordcraft",
@@ -170,6 +183,8 @@ def main() -> None:
 
     if manifest.get("brave_apt_keyring") != BRAVE_APT_KEYRING:
         fail("Brave APT keyring URL, size or SHA-256 differs from the reviewed pin")
+    if manifest.get("supplemental_docs") != SUPPLEMENTAL_DOCS:
+        fail("supplemental attribution documents differ from their reviewed upstream source pins")
 
     openjdk = manifest.get("openjdk")
     if not isinstance(openjdk, dict):
@@ -182,7 +197,8 @@ def main() -> None:
 
     print(
         "Manifest structure and reviewed official release pins are valid. "
-        "Downloaded app packages and the Brave keyring still require the preparation script's size and SHA-256 checks."
+        "Downloaded app packages, the supplemental attribution document, and the Brave keyring "
+        "still require the preparation script's size and SHA-256 checks."
     )
 
 

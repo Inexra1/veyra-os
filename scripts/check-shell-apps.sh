@@ -48,4 +48,14 @@ grep -q configure-brave-apt-source.sh "$repo_root/scripts/install-third-party-ap
     exit 1
 }
 
+grep -q install-third-party-app-docs.sh "$repo_root/scripts/install-third-party-apps.sh" || {
+    echo "optional installer does not install its pinned supplemental notice documents" >&2
+    exit 1
+}
+
+grep -q install-third-party-app-docs.sh "$repo_root/scripts/test-third-party-apps-in-container.sh" || {
+    echo "optional-app integration does not verify/install the supplemental notice documents" >&2
+    exit 1
+}
+
 echo "Veyra shell and installer integration manifest checks passed."

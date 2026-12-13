@@ -87,7 +87,7 @@ fn build_dock(application: &Application) {
                 &dock_for_windows,
                 &pinned_for_windows.borrow(),
                 &windows_for_updates.borrow(),
-                &catalog_for_windows.borrow(),
+                &catalog_for_windows,
                 settings_for_windows.borrow().dock_density,
             );
         }
@@ -105,7 +105,7 @@ fn build_dock(application: &Application) {
             &dock_for_settings,
             &pinned_for_settings.borrow(),
             &windows_for_settings.borrow(),
-            &catalog_for_settings.borrow(),
+            &catalog_for_settings,
             updated.dock_density,
         );
     });
@@ -141,7 +141,7 @@ fn build_dock(application: &Application) {
                     &dock_for_pins,
                     &pinned_for_events.borrow(),
                     &windows_for_pins.borrow(),
-                    &catalog_for_pins.borrow(),
+                    &catalog_for_pins,
                     settings_for_pins.borrow().dock_density,
                 );
             });

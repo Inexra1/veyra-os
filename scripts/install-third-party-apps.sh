@@ -102,6 +102,9 @@ PY
 )
 EOF
 
+sh "$ROOT/scripts/install-third-party-app-docs.sh" --check-only \
+    "$MANIFEST" "$PACKAGE_DIR" "$ROOT/scripts/check-third-party-app-manifest.py"
+
 if [ "${VEYRA_CONFIRM_INSTALL:-}" != yes ]; then
     printf '%s\n' \
         "This installs WordCraft, GridCraft, DeckCraft, BlueJ, Brave and Debian's default-jdk." \
@@ -122,6 +125,8 @@ keyring_sha=$(sha256sum "$BRAVE_KEYRING" | awk '{print $1}')
 printf 'Brave repository keyring SHA256=%s\n' "$keyring_sha"
 apt-get update
 DEBIAN_FRONTEND=noninteractive apt-get install --yes default-jdk "$@"
+sh "$ROOT/scripts/install-third-party-app-docs.sh" \
+    "$MANIFEST" "$PACKAGE_DIR" "$ROOT/scripts/check-third-party-app-manifest.py"
 
 printf '\nOptional application install complete. Installed package versions:\n'
 dpkg-query --show --showformat='${Package}\t${Version}\n' \

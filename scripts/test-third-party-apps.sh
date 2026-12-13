@@ -20,6 +20,8 @@ docker run --rm --pull=always \
     --volume "$REPORT_DIR:/tmp/veyra-report" \
     --volume "$ROOT/packaging/third-party-apps.json:/tmp/third-party-apps.json:ro" \
     --volume "$ROOT/scripts/test-third-party-apps-in-container.sh:/tmp/test-third-party-apps.sh:ro" \
+    --volume "$ROOT/scripts/install-third-party-app-docs.sh:/tmp/install-third-party-app-docs.sh:ro" \
+    --volume "$ROOT/scripts/check-third-party-app-manifest.py:/tmp/check-third-party-app-manifest.py:ro" \
     --volume "$ROOT/scripts/configure-brave-apt-source.sh:/tmp/configure-brave-apt-source.sh:ro" \
     --volume "$ROOT/crates/veyra-launcher-core:/tmp/launcher-core:ro" \
     debian:trixie-slim bash /tmp/test-third-party-apps.sh \
