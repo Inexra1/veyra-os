@@ -440,7 +440,7 @@ fn build_window(app: &Application) {
                 append_row(
                     &list,
                     &format!(
-                        "{}{}{}\n{}\n{}\nMounted: {} · Filesystem: {}\n{}\nAssessment: {} · partitions: {} · protected/unknown: {}\nReview: {}",
+                        "{}{}{}\n{}\n{}\nMounted: {} · Filesystem: {}\n{}\nAssessment: {} · partitions: {} · protected/unknown: {} · system mounts: {}\nReview: {}",
                         disk.name,
                         model,
                         transport,
@@ -452,6 +452,7 @@ fn build_window(app: &Application) {
                         disk.assessment.summary,
                         disk.assessment.partition_count,
                         disk.assessment.protected_partition_count,
+                        disk.assessment.system_mounts.join(", "),
                         disk.review_notes.join(" ")
                     ),
                 );
