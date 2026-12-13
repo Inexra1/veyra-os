@@ -27,9 +27,11 @@ if [ -z "$DEB" ]; then
 fi
 
 rm -rf "$BUILD_DIR"
-mkdir -p "$BUILD_DIR/config/package-lists" "$BUILD_DIR/config/packages.chroot"
+mkdir -p "$BUILD_DIR/config/package-lists" "$BUILD_DIR/config/packages.chroot" "$BUILD_DIR/config/hooks/normal"
 cp "$ROOT/config/package-lists/veyra.list.chroot" "$BUILD_DIR/config/package-lists/"
 cp "$DEB" "$BUILD_DIR/config/packages.chroot/"
+cp "$ROOT/config/hooks/normal/0900-veyra-greetd.hook.chroot" "$BUILD_DIR/config/hooks/normal/"
+chmod 0755 "$BUILD_DIR/config/hooks/normal/0900-veyra-greetd.hook.chroot"
 
 cd "$BUILD_DIR"
 lb config \
@@ -38,7 +40,7 @@ lb config \
     --binary-images iso-hybrid \
     --debian-installer live \
     --archive-areas "main contrib non-free-firmware" \
-    --bootappend-live "boot=live components quiet"
+    --bootappend-live "boot=live components username=user hostname=veyra quiet"
 
 echo "Live-build tree prepared at: $BUILD_DIR"
 echo "Starting live-build. This downloads Debian packages and can take a while."
