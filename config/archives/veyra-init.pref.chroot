@@ -1,0 +1,5 @@
+# Veyra requires systemd for its live session. Do not let live-build's
+# generic backend alternative pull in the mutually exclusive SysV backend.
+Package: live-config-sysvinit sysvinit-core sysvinit initscripts sysv-rc
+Pin: version *
+Pin-Priority: -1

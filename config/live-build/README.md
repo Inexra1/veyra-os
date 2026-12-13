@@ -22,7 +22,7 @@ list, and disables live-build's separate kernel autodetection stage. This avoids
 its broken `Contents-amd64.gz` lookup without omitting the boot kernel, then
 invokes `lb build`. The package is deliberately not placed in `packages.chroot`: live-build builds a temporary signed local APT repository for that directory, which triggers interactive GnuPG key generation and fails in headless CI. Instead, a normal chroot hook installs the staged `.deb` directly with APT after the base package list is installed. This matters when building on Ubuntu-based CI runners:
 their system defaults must not redirect a Debian image build to Ubuntu.
-The image is configured for the Debian live user `user` and enables greetd to
+A chroot APT preference explicitly rejects the SysV live-config backend and SysV init packages, while the package list selects `live-config-systemd` and `systemd-sysv`. The CI dependency preflight applies the same preference before resolving the complete runtime package set, so this backend choice is checked before the expensive ISO build. The image is configured for the Debian live user `user` and enables greetd to
 start the Veyra Wayland session automatically. If that session exits, greetd
 falls back to the text greeter. The Debian installer is deliberately disabled
 in this prototype so the first image cannot be mistaken for a tested installer.

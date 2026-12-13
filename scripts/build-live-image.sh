@@ -37,8 +37,9 @@ case "$PACKAGE:$ARCH" in
 esac
 
 rm -rf "$BUILD_DIR"
-mkdir -p "$BUILD_DIR/config/package-lists" "$BUILD_DIR/config/includes.chroot/tmp/local-debs" "$BUILD_DIR/config/hooks/normal"
+mkdir -p "$BUILD_DIR/config/archives" "$BUILD_DIR/config/package-lists" "$BUILD_DIR/config/includes.chroot/tmp/local-debs" "$BUILD_DIR/config/hooks/normal"
 cp "$ROOT/config/package-lists/veyra.list.chroot" "$BUILD_DIR/config/package-lists/"
+cp "$ROOT/config/archives/veyra-init.pref.chroot" "$BUILD_DIR/config/archives/"
 cp "$DEB" "$BUILD_DIR/config/includes.chroot/tmp/local-debs/"
 cp "$ROOT/config/hooks/normal/0900-veyra-greetd.hook.chroot" "$BUILD_DIR/config/hooks/normal/"
 cp "$ROOT/config/hooks/normal/0910-veyra-security-source.hook.chroot" "$BUILD_DIR/config/hooks/normal/"
