@@ -1,5 +1,8 @@
 use gtk::prelude::*;
-use gtk::{Application, ApplicationWindow, Box as GtkBox, Label, ListBox, ListBoxRow, Orientation, ScrolledWindow};
+use gtk::{
+    Application, ApplicationWindow, Box as GtkBox, Label, ListBox, ListBoxRow, Orientation,
+    ScrolledWindow,
+};
 use serde_json::Value;
 use std::process::Command;
 
@@ -27,7 +30,11 @@ fn format_bytes(bytes: u64) -> String {
         value /= 1000.0;
         unit += 1;
     }
-    if unit == 0 { format!("{} B", bytes) } else { format!("{value:.1} {}", UNITS[unit]) }
+    if unit == 0 {
+        format!("{} B", bytes)
+    } else {
+        format!("{value:.1} {}", UNITS[unit])
+    }
 }
 
 fn optional_text(value: Option<&Value>) -> String {
@@ -36,7 +43,9 @@ fn optional_text(value: Option<&Value>) -> String {
 
 fn parse_disks(contents: &str) -> Result<Vec<Disk>, String> {
     let root: Value = serde_json::from_str(contents).map_err(|error| error.to_string())?;
-    let devices = root.get("blockdevices").and_then(Value::as_array)
+    let devices = root
+        .get("blockdevices")
+        .and_then(Value::as_array)
         .ok_or_else(|| "lsblk output has no blockdevices array".to_owned())?;
     let mut disks = Vec::new();
     for device in devices {
@@ -44,9 +53,18 @@ fn parse_disks(contents: &str) -> Result<Vec<Disk>, String> {
             continue;
         }
         let bytes = device.get("size").and_then(Value::as_u64).unwrap_or(0);
-        let mountpoints = device.get("mountpoints").and_then(Value::as_array)
-            .map(|items| items.iter().filter_map(Value::as_str).collect::<Vec<_>>().join(", "))
-            .filter(|value| !value.is_empty()).unwrap_or_else(|| "—".to_owned());
+        let mountpoints = device
+            .get("mountpoints")
+            .and_then(Value::as_array)
+            .map(|items| {
+                items
+                    .iter()
+                    .filter_map(Value::as_str)
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            })
+            .filter(|value| !value.is_empty())
+            .unwrap_or_else(|| "—".to_owned());
         let partitions = device
             .get("children")
             .and_then(Value::as_array)
@@ -96,8 +114,14 @@ fn parse_disks(contents: &str) -> Result<Vec<Disk>, String> {
 
 fn read_disks() -> Result<Vec<Disk>, String> {
     let output = Command::new("lsblk")
-        .args(["--json", "--bytes", "--output", "NAME,PATH,SIZE,TYPE,MODEL,TRAN,RM,RO,FSTYPE,MOUNTPOINTS"])
-        .output().map_err(|error| format!("Could not run lsblk: {error}"))?;
+        .args([
+            "--json",
+            "--bytes",
+            "--output",
+            "NAME,PATH,SIZE,TYPE,MODEL,TRAN,RM,RO,FSTYPE,MOUNTPOINTS",
+        ])
+        .output()
+        .map_err(|error| format!("Could not run lsblk: {error}"))?;
     if !output.status.success() {
         return Err("lsblk could not inspect storage devices.".to_owned());
     }
@@ -105,7 +129,11 @@ fn read_disks() -> Result<Vec<Disk>, String> {
 }
 
 fn boot_mode() -> &'static str {
-    if std::path::Path::new("/sys/firmware/efi").exists() { "UEFI" } else { "Legacy BIOS (or UEFI details unavailable)" }
+    if std::path::Path::new("/sys/firmware/efi").exists() {
+        "UEFI"
+    } else {
+        "Legacy BIOS (or UEFI details unavailable)"
+    }
 }
 
 fn main() {
