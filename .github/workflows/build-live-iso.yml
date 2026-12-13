@@ -48,7 +48,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install --yes \
             build-essential gcc pkg-config dpkg-dev \
-            squashfs-tools xorriso \
+            squashfs-tools xorriso qemu-system-x86 \
             libglib2.0-dev libgtk-4-dev libwayland-dev wayland-protocols \
             meson ninja-build
 
@@ -90,6 +90,12 @@ jobs:
                 grub-efi-amd64-bin mtools dosfstools
               sh scripts/build-live-image.sh
             ' 2>&1 | tee "$RUNNER_TEMP/live-build.log"
+        shell: bash
+
+      - name: QEMU live-kernel and graphical-userspace smoke test
+        run: |
+          set -euo pipefail
+          sh scripts/test-live-kernel-boot.sh target/live-build/*.iso 2>&1 | tee "$RUNNER_TEMP/qemu-boot.log"
         shell: bash
 
       - name: Verify ISO output and create build metadata
