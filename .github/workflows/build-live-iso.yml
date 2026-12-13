@@ -63,6 +63,20 @@ jobs:
       - name: Build Veyra Debian application package
         run: sh packaging/build-deb.sh
 
+      - name: Validate Debian runtime packages and Veyra package dependencies
+        run: |
+          set -eu
+          package=$(find target -maxdepth 1 -name 'veyra-desktop_*.deb' -print -quit)
+          test -n "$package"
+          docker run --rm \
+            --volume "$GITHUB_WORKSPACE/config/package-lists/veyra.list.chroot:/tmp/veyra.list.chroot:ro" \
+            --volume "$GITHUB_WORKSPACE/$package:/tmp/veyra.deb:ro" \
+            debian:stable-slim sh -ec '
+              apt-get update
+              awk "!/^[[:space:]]*#/ && NF { print }" /tmp/veyra.list.chroot \
+                | xargs apt-get install --yes --no-install-recommends /tmp/veyra.deb
+            '
+
       - name: Build live ISO
         run: sudo sh scripts/build-live-image.sh
 
