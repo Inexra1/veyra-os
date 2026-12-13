@@ -127,7 +127,11 @@ fn classify_partition(partition: &Value) -> &'static str {
     let mounted = partition
         .get("mountpoints")
         .and_then(Value::as_array)
-        .is_some_and(|items| items.iter().any(|item| item.as_str().is_some_and(|path| !path.is_empty())));
+        .is_some_and(|items| {
+            items
+                .iter()
+                .any(|item| item.as_str().is_some_and(|path| !path.is_empty()))
+        });
 
     if mounted {
         "mounted — review before any future use"
@@ -334,18 +338,23 @@ mod tests {
         assert!(parse_disks("not json").is_err());
     }
 
-
     #[test]
     fn classifies_partition_types_without_claiming_certainty() {
-        let efi = json!({"parttype":"c12a7328-f81f-11d2-ba4b-00a0c93ec93b","fstype":"vfat"});
+        let efi = json!({
+            "parttype": "c12a7328-f81f-11d2-ba4b-00a0c93ec93b",
+            "fstype": "vfat"
+        });
         let windows = json!({"fstype":"ntfs"});
         let encrypted = json!({"fstype":"crypto_LUKS"});
         let swap = json!({"fstype":"swap"});
-        let mounted = json!({"fstype":"ext4","mountpoints":["/"]});
-        let unknown = json!({"fstype":null,"mountpoints":[null]});
+        let mounted = json!({"fstype": "ext4", "mountpoints": ["/"]});
+        let unknown = json!({"fstype": null, "mountpoints": [null]});
 
         assert_eq!(classify_partition(&efi), "EFI System Partition");
-        assert_eq!(classify_partition(&windows), "likely Windows-related — heuristic only");
+        assert_eq!(
+            classify_partition(&windows),
+            "likely Windows-related — heuristic only"
+        );
         assert_eq!(classify_partition(&encrypted), "encrypted container");
         assert_eq!(classify_partition(&swap), "swap space");
         assert!(classify_partition(&mounted).starts_with("mounted"));
