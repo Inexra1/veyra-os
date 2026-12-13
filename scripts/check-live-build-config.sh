@@ -47,6 +47,11 @@ for required_option in --ignore-system-defaults --mode\ debian --distribution\ s
     }
 done
 
+grep -Fq 'LB_BOOTSTRAP_INCLUDE="gnupg"' "$BUILD_SCRIPT" || {
+    echo "Bootstrap must include GnuPG for live-build local package-key generation." >&2
+    exit 1
+}
+
 grep -q -- '--bootappend-live .*username=user' "$BUILD_SCRIPT" || {
     echo "Live boot configuration must use the Debian live username 'user'." >&2
     exit 1
