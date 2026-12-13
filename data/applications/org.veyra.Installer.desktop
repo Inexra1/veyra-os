@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Veyra Installer
+Comment=Inspect this computer before installing Veyra
+Exec=veyra-installer
+Icon=drive-harddisk-symbolic
+Terminal=false
+Categories=System;
+StartupNotify=true
