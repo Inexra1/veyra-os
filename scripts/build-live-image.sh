@@ -41,7 +41,8 @@ mkdir -p "$BUILD_DIR/config/package-lists" "$BUILD_DIR/config/packages.chroot" "
 cp "$ROOT/config/package-lists/veyra.list.chroot" "$BUILD_DIR/config/package-lists/"
 cp "$DEB" "$BUILD_DIR/config/packages.chroot/"
 cp "$ROOT/config/hooks/normal/0900-veyra-greetd.hook.chroot" "$BUILD_DIR/config/hooks/normal/"
-chmod 0755 "$BUILD_DIR/config/hooks/normal/0900-veyra-greetd.hook.chroot"
+cp "$ROOT/config/hooks/normal/0910-veyra-security-source.hook.chroot" "$BUILD_DIR/config/hooks/normal/"
+chmod 0755 "$BUILD_DIR/config/hooks/normal/0900-veyra-greetd.hook.chroot" "$BUILD_DIR/config/hooks/normal/0910-veyra-security-source.hook.chroot"
 
 cd "$BUILD_DIR"
 lb config \
@@ -51,6 +52,7 @@ lb config \
     --mirror-bootstrap https://deb.debian.org/debian/ \
     --mirror-chroot https://deb.debian.org/debian/ \
     --mirror-binary https://deb.debian.org/debian/ \
+    --security false \
     --architectures amd64 \
     --binary-images iso-hybrid \
     --debian-installer disabled \
