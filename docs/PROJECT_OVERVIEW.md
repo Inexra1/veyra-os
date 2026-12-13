@@ -4,7 +4,7 @@
 
 Veyra OS is an independent, lightweight Linux distribution built on Debian. Its goal is to provide a complete graphical desktop that feels calm, coherent and responsive on everyday computers, including older laptops with limited memory.
 
-Veyra is not a new kernel or a Linux system written entirely from scratch. It combines Debian's maintained operating-system foundation with a desktop experience and utilities developed specifically for Veyra. Rust is the primary language for Veyra applications and core desktop logic, with GTK4 providing graphical interfaces and carefully scoped C integration used where it makes sense to connect to mature Linux libraries.
+Veyra is not a new kernel or a Linux system written entirely from scratch. It combines Debian's maintained operating-system foundation with a desktop experience and utilities developed specifically for Veyra. Rust is the default language for Veyra applications and core desktop logic. C and C++ are also approved for carefully scoped native components when they provide a concrete integration, library-compatibility or measured performance benefit. GTK4 provides graphical interfaces where appropriate.
 
 The visual direction takes inspiration from the simplicity and spatial organization of modern desktop environments, while retaining its own identity, interface, icons and implementation. Veyra does not intend to copy another operating system or reuse third-party application branding.
 
@@ -15,7 +15,7 @@ The visual direction takes inspiration from the simplicity and spatial organizat
 - Deliver a complete graphical Wayland desktop, not a terminal-only distribution.
 - Keep the default installation lightweight and responsive, especially on modest hardware.
 - Use Debian packages and security maintenance instead of rebuilding foundational operating-system components.
-- Build Veyra-specific desktop tools in Rust where practical.
+- Use Rust by default for Veyra-specific desktop tools, while allowing C and C++ where their native integration or ecosystem offers a clear advantage.
 - Provide a consistent visual language across the panel, dock, launcher and settings.
 - Make system actions understandable and confirmation-gated.
 - Treat storage safety, accessibility, reliability and measurable performance as requirements.
@@ -46,7 +46,8 @@ This approach avoids maintaining a custom kernel, package manager or init system
 | Display protocol | Wayland | Communication between clients and compositor |
 | Compositor | labwc | Window management and desktop composition |
 | Login/session handoff | greetd | Starting a user desktop session |
-| Main language | Rust | Veyra applications and desktop logic |
+| Default language | Rust | Veyra applications and desktop logic |
+| Native integration languages | C and C++ selectively | System-library bridges and components where native APIs or libraries justify them |
 | GUI toolkit | GTK4 / Relm4 | Native graphical interfaces |
 | Integration language | C, selectively | Narrow bridges to mature system libraries |
 | Terminal | Foot | Terminal emulator |
@@ -54,7 +55,7 @@ This approach avoids maintaining a custom kernel, package manager or init system
 | Notifications | Mako | Desktop notifications |
 | Filesystem target | ext4 | Initial installation target |
 
-These are the project's initial implementation choices, not a promise that every component is already fully integrated or validated.
+Rust remains the default, not an exclusive requirement. Additional languages may be approved case-by-case when they meet the language policy in [LANGUAGE_POLICY.md](LANGUAGE_POLICY.md). These are implementation choices, not a promise that every component is already fully integrated or validated.
 
 ## Desktop components
 

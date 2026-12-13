@@ -1,12 +1,12 @@
 # Veyra OS
 
-A lightweight Debian-based Linux distribution with a Rust-powered desktop.
+A lightweight Debian-based Linux distribution with a native desktop built primarily in Rust, with selective C and C++.
 
 > **Development status:** Early prototype. Veyra is not yet a verified bootable operating system or installer.
 
 ## What is Veyra?
 
-Veyra combines Debian's maintained Linux foundation with an original graphical Wayland desktop. Its goal is a coherent, responsive experience for everyday computers, including older hardware. Veyra-specific desktop applications are primarily written in Rust and use GTK4 where appropriate.
+Veyra combines Debian's maintained Linux foundation with an original graphical Wayland desktop. Its goal is a coherent, responsive experience for everyday computers, including older hardware. Veyra-specific desktop applications use Rust by default, with C and C++ available for components where native APIs, mature libraries or measured performance benefits justify them.
 
 **Read the complete introduction:** [Project Overview](docs/PROJECT_OVERVIEW.md)
 

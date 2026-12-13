@@ -3,7 +3,7 @@
 ## Design principles
 
 1. Prefer proven Debian components over reimplementing core infrastructure.
-2. Write Veyra-specific desktop applications and utilities in Rust.
+2. Use Rust as the default for Veyra-specific desktop applications and utilities; permit C and C++ where justified by native integration, library reuse or measured results.
 3. Keep background services few and purposeful.
 4. Measure memory, startup time and responsiveness on low-end hardware.
 5. Do not trade security or reliability for a smaller idle-memory number.
@@ -18,7 +18,10 @@
 - greetd provides the login/session handoff.
 - `veyra-session` sets the Wayland/XDG desktop identity and then executes labwc; it preserves the user session bus supplied by the login stack.
 - GTK4 with Relm4 is the preferred toolkit for suitable Rust graphical applications.
-- Rust is the primary language for Veyra-specific applications and core logic. C is used selectively behind narrow C ABIs when mature Linux/GLib interfaces are already provided in C; new C code must have a concrete integration benefit.
+- Rust is the default language for Veyra-specific applications and core logic.
+- C is permitted for narrow bridges to Linux, GLib and other mature C interfaces.
+- C++ is permitted for self-contained native components when a suitable C++ library/ecosystem or measured performance advantage justifies its use. Keep its ABI boundary explicit and avoid unnecessary cross-language complexity.
+- Other languages may be considered case-by-case under [LANGUAGE_POLICY.md](LANGUAGE_POLICY.md).
 
 ## Initial desktop utilities
 
