@@ -51,6 +51,15 @@ Wayland event monitors:
   available, it falls back to launching the application. Activation remains
   best-effort because the compositor can decline the request.
 
+
+- `veyra-monitor`: a GTK4 system monitor that samples CPU every two seconds,
+  reports RAM use, one-minute load average, uptime and process count, and lists
+  the eight visible processes with the highest resident-memory use. The list
+  refreshes with the system metrics. Suspend, restart and shutdown actions
+  require explicit confirmation and rely on systemd/logind policy permissions.
+  The monitor has not yet been validated on physical hardware.
+
+
 Workspace discovery and switching use the standard `ext-workspace-v1`
 protocol. The panel requests activation by workspace name from a short-lived
 Wayland connection, and the request runs on a background thread so it does
@@ -70,9 +79,9 @@ while packaging is unfinished.
 
 ## Remaining integration work
 
-Network, audio and battery status backends, arbitrary running-application entries,
-arbitrary running-application
-entries, drag-and-drop, auto-hide and visual testing are still outstanding.
+Network, audio and battery indicators are initial best-effort implementations
+and still need live hardware validation. Arbitrary running-application entries,
+drag-and-drop, auto-hide and visual testing are still outstanding.
 Workspace discovery, activation and existing-window activation need live
 labwc session validation. Verify that the selected Debian labwc build
 advertises the optional protocols before relying on them.
