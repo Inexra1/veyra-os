@@ -79,6 +79,7 @@ fn parse_disks(contents: &str) -> Result<Vec<Disk>, String> {
                             .map(format_bytes)
                             .unwrap_or_else(|| "size unknown".to_owned());
                         let filesystem = optional_text(partition.get("fstype"));
+                        let classification = classify_partition(partition);
                         let mounted = partition
                             .get("mountpoints")
                             .and_then(Value::as_array)
@@ -91,7 +92,7 @@ fn parse_disks(contents: &str) -> Result<Vec<Disk>, String> {
                             })
                             .filter(|value| !value.is_empty())
                             .unwrap_or_else(|| "not mounted".to_owned());
-                        format!("{name} · {size} · {filesystem} · {mounted}")
+                        format!("{name} · {size} · {filesystem} · {classification} · {mounted}")
                     })
                     .collect::<Vec<_>>()
             })
@@ -110,6 +111,42 @@ fn parse_disks(contents: &str) -> Result<Vec<Disk>, String> {
         });
     }
     Ok(disks)
+}
+
+fn classify_partition(partition: &Value) -> &'static str {
+    let filesystem = partition
+        .get("fstype")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    let part_type = partition
+        .get("parttype")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    let mounted = partition
+        .get("mountpoints")
+        .and_then(Value::as_array)
+        .is_some_and(|items| items.iter().any(|item| item.as_str().is_some_and(|path| !path.is_empty())));
+
+    if mounted {
+        "mounted — review before any future use"
+    } else if part_type == "c12a7328-f81f-11d2-ba4b-00a0c93ec93b" {
+        "EFI System Partition"
+    } else if filesystem == "ntfs"
+        || part_type == "ebd0a0a2-b9e5-4433-87c0-68b6b72699c7"
+        || part_type == "de94bba4-06d1-4d40-a16a-bfd50179d6ac"
+    {
+        "likely Windows-related — heuristic only"
+    } else if filesystem == "crypto_luks" {
+        "encrypted container"
+    } else if filesystem == "swap" {
+        "swap space"
+    } else if filesystem.is_empty() {
+        "unknown — do not assume unused"
+    } else {
+        "other data partition"
+    }
 }
 
 fn total_memory_gib(contents: &str) -> Option<f64> {
@@ -132,7 +169,7 @@ fn read_disks() -> Result<Vec<Disk>, String> {
             "--bytes",
             "--tree",
             "--output",
-            "NAME,PATH,SIZE,TYPE,MODEL,TRAN,RM,RO,FSTYPE,MOUNTPOINTS",
+            "NAME,PATH,SIZE,TYPE,MODEL,TRAN,RM,RO,FSTYPE,PARTTYPE,MOUNTPOINTS",
         ])
         .output()
         .map_err(|error| format!("Could not run lsblk: {error}"))?;
@@ -270,7 +307,8 @@ fn append_row(list: &ListBox, text: &str) {
 
 #[cfg(test)]
 mod tests {
-    use super::{format_bytes, parse_disks, total_memory_gib};
+    use super::{classify_partition, format_bytes, parse_disks, total_memory_gib};
+    use serde_json::json;
 
     #[test]
     fn parses_only_whole_disks_and_preserves_partition_details() {
@@ -294,6 +332,24 @@ mod tests {
     #[test]
     fn rejects_invalid_lsblk_json() {
         assert!(parse_disks("not json").is_err());
+    }
+
+
+    #[test]
+    fn classifies_partition_types_without_claiming_certainty() {
+        let efi = json!({"parttype":"c12a7328-f81f-11d2-ba4b-00a0c93ec93b","fstype":"vfat"});
+        let windows = json!({"fstype":"ntfs"});
+        let encrypted = json!({"fstype":"crypto_LUKS"});
+        let swap = json!({"fstype":"swap"});
+        let mounted = json!({"fstype":"ext4","mountpoints":["/"]});
+        let unknown = json!({"fstype":null,"mountpoints":[null]});
+
+        assert_eq!(classify_partition(&efi), "EFI System Partition");
+        assert_eq!(classify_partition(&windows), "likely Windows-related — heuristic only");
+        assert_eq!(classify_partition(&encrypted), "encrypted container");
+        assert_eq!(classify_partition(&swap), "swap space");
+        assert!(classify_partition(&mounted).starts_with("mounted"));
+        assert!(classify_partition(&unknown).starts_with("unknown"));
     }
 
     #[test]
