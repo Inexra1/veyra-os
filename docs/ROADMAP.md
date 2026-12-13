@@ -55,6 +55,7 @@ This roadmap describes intended work, not completed features. Items are complete
 - [x] Add cautious read-only partition labels for EFI, likely Windows-related, encrypted, swap, mounted and unknown partitions
 - [x] Add per-disk review warnings for mounted, removable, read-only, EFI, possible Windows, encrypted and unknown layouts
 - [x] Add read-only per-device storage assessment with partition counts and best-effort live-media mount detection
+- [x] Display stable disk identity metadata (serial/WWN) and partition-table type for safer manual identification
 - [x] Document installer safety boundaries and future dual-boot requirements
 
 - [x] Add a prototype Debian package builder for Veyra applications (CI package validation pending)
