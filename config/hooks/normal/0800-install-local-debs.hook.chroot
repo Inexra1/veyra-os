@@ -11,5 +11,5 @@ if [ ! -f "$1" ]; then
     exit 1
 fi
 
-apt-get install --yes "$@"
+apt-get install --yes --no-install-recommends "$@"
 rm -rf "$DEB_DIR"

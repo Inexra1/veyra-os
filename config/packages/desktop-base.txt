@@ -6,6 +6,6 @@ labwc
 greetd
 foot
 pcmanfm
-mako
+mako-notifier
 dbus-user-session
 libgtk4-layer-shell0

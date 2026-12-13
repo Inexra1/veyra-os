@@ -10,9 +10,7 @@ HOOK="$ROOT/config/hooks/normal/0900-veyra-greetd.hook.chroot"
 [ -s "$HOOK" ] || { echo "Missing Veyra live greetd hook." >&2; exit 1; }
 INIT_PREFERENCE="$ROOT/config/archives/veyra-init.pref.chroot"
 [ -s "$INIT_PREFERENCE" ] || { echo "Missing systemd-only APT preference." >&2; exit 1; }
-SECURITY_HOOK="$ROOT/config/hooks/normal/0910-veyra-security-source.hook.chroot"
-LOCAL_DEB_HOOK="$ROOT/config/hooks/normal/1000-install-local-debs.hook.chroot"
-[ -s "$SECURITY_HOOK" ] || { echo "Missing Veyra Debian security source hook." >&2; exit 1; }
+LOCAL_DEB_HOOK="$ROOT/config/hooks/normal/0800-install-local-debs.hook.chroot"
 [ -s "$LOCAL_DEB_HOOK" ] || { echo "Missing local Debian package installation hook." >&2; exit 1; }
 
 awk '
@@ -49,7 +47,7 @@ grep -q 'greetd-config.toml.autologin.example' "$ROOT/packaging/build-deb.sh" ||
 
 # Keep the live boot username, greetd substitution and documented template aligned.
 BUILD_SCRIPT="$ROOT/scripts/build-live-image.sh"
-for required_option in --ignore-system-defaults --mode\ debian --distribution\ stable --mirror-bootstrap --mirror-chroot --mirror-binary --security\ false --apt-recommends\ false --apt-indices\ false --firmware-chroot\ false --keyring-packages --linux-packages\ linux-image --linux-flavours\ amd64 --initramfs\ live-boot --initsystem\ systemd; do
+for required_option in --ignore-system-defaults --mode\ debian --distribution\ trixie --mirror-bootstrap --mirror-chroot --mirror-binary --mirror-chroot-security --mirror-binary-security --debian-installer\ none --security\ true --apt-recommends\ false --apt-indices\ false --firmware-chroot\ false --keyring-packages --linux-packages\ linux-image --linux-flavours\ amd64 --initramfs\ live-boot --initsystem\ systemd; do
     grep -Fq -- "$required_option" "$BUILD_SCRIPT" || {
         echo "Live build script is missing required Debian isolation option: $required_option" >&2
         exit 1
@@ -69,8 +67,10 @@ grep -q 'initial_session' "$ROOT/config/greetd/config.toml.autologin.example"
 grep -q 'user = "veyra"' "$ROOT/config/greetd/config.toml.autologin.example"
 sh -n "$ROOT/scripts/build-live-image.sh"
 sh -n "$HOOK"
-sh -n "$SECURITY_HOOK"
 sh -n "$LOCAL_DEB_HOOK"
+first=$(printf '%s\n' "$HOOK" "$LOCAL_DEB_HOOK" | LC_ALL=C sort | head -n 1)
+[ "$first" = "$LOCAL_DEB_HOOK" ] || { echo "Install the template before configuring greetd." >&2; exit 1; }
+grep -Fq -- '--archive-areas "main contrib non-free-firmware"' "$BUILD_SCRIPT"
 grep -Fq 'config/includes.chroot/tmp/local-debs/' "$BUILD_SCRIPT" || {
     echo "Local Veyra package must be staged under includes.chroot, not packages.chroot." >&2
     exit 1
@@ -81,7 +81,6 @@ grep -Fq 'apt-get install --yes' "$LOCAL_DEB_HOOK" || {
 }
 grep -q "Package: live-config-sysvinit sysvinit-core sysvinit initscripts sysv-rc" "$INIT_PREFERENCE"
 grep -q "Pin-Priority: -1" "$INIT_PREFERENCE"
-grep -q "stable-security main contrib non-free-firmware" "$SECURITY_HOOK"
 grep -q 'systemctl enable greetd.service' "$HOOK"
 grep -q 'user = "veyra"' "$ROOT/config/greetd/config.toml.autologin.example" || {
     echo "Autologin template must retain the installer username placeholder." >&2

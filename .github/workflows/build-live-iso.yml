@@ -2,6 +2,28 @@ name: Build Veyra live ISO
 
 on:
   workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/build-live-iso.yml"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "crates/**"
+      - "config/package-lists/**"
+      - "config/archives/**"
+      - "config/hooks/**"
+      - "config/greetd/**"
+      - "config/labwc/**"
+      - "config/mako/**"
+      - "config/dock/**"
+      - "scripts/veyra-session"
+      - "data/**"
+      - "packaging/**"
+      - "scripts/build-live-image.sh"
+      - "scripts/check-live-build-config.sh"
+      - "scripts/write-image-manifest.sh"
+      - "scripts/verify-live-image.sh"
+      - "scripts/test-live-kernel-boot.sh"
   push:
     branches: [main]
     paths:
@@ -13,16 +35,21 @@ on:
       - "config/archives/**"
       - "config/hooks/**"
       - "config/greetd/**"
+      - "config/labwc/**"
+      - "config/mako/**"
+      - "config/dock/**"
+      - "scripts/veyra-session"
       - "data/**"
       - "packaging/**"
       - "scripts/build-live-image.sh"
       - "scripts/check-live-build-config.sh"
       - "scripts/write-image-manifest.sh"
+      - "scripts/verify-live-image.sh"
+      - "scripts/test-live-kernel-boot.sh"
 
 permissions:
   contents: read
 
-# Keep only the newest image build for a branch; image builds are expensive.
 concurrency:
   group: veyra-live-iso-${{ github.ref }}
   cancel-in-progress: true
@@ -30,19 +57,21 @@ concurrency:
 jobs:
   build-iso:
     name: Build Debian live image (amd64)
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Install build dependencies
         run: |
           sudo apt-get update
           sudo apt-get install --yes \
-            build-essential gcc pkg-config dpkg-dev live-build debootstrap debian-archive-keyring gnupg \
-            squashfs-tools xorriso isolinux syslinux-common grub-pc-bin \
-            grub-efi-amd64-bin mtools dosfstools \
+            build-essential gcc pkg-config dpkg-dev \
+            squashfs-tools xorriso qemu-system-x86 qemu-utils \
             libglib2.0-dev libgtk-4-dev libwayland-dev wayland-protocols \
             meson ninja-build
 
@@ -64,45 +93,62 @@ jobs:
       - name: Build Veyra Debian application package
         run: sh packaging/build-deb.sh
 
-      - name: Validate Debian runtime packages and Veyra package dependencies
-        run: |
-          set -eu
-          package=$(find target -maxdepth 1 -name 'veyra-desktop_*.deb' -print -quit)
-          test -n "$package"
-          docker run --rm \
-            --volume "$GITHUB_WORKSPACE/config/package-lists/veyra.list.chroot:/tmp/veyra.list.chroot:ro" \
-            --volume "$GITHUB_WORKSPACE/config/archives/veyra-init.pref.chroot:/tmp/veyra-init.pref.chroot:ro" \
-            --volume "$GITHUB_WORKSPACE/$package:/tmp/veyra.deb:ro" \
-            debian:stable-slim sh -ec '
-              apt-get update
-              install -D -m 0644 /tmp/veyra-init.pref.chroot /etc/apt/preferences.d/veyra-init
-              awk "!/^[[:space:]]*#/ && NF { print }" /tmp/veyra.list.chroot \
-                | xargs apt-get install --yes --no-install-recommends /tmp/veyra.deb linux-image-amd64
-            '
-
       - name: Validate live-build configuration policy
         run: |
-          set -eu
+          sh -n scripts/test-live-kernel-boot.sh
+          sh -n config/hooks/normal/0920-veyra-qemu-resource-report.hook.chroot
           sh scripts/check-live-build-config.sh
-          grep -Fq -- '--apt-indices false' scripts/build-live-image.sh
 
-      - name: Build live ISO
-        run: sudo sh scripts/build-live-image.sh
+      - name: Validate Debian runtime packages and build live ISO
+        run: |
+          docker run --rm --privileged \
+            -v "$GITHUB_WORKSPACE:/work" -w /work \
+            -e DEBIAN_FRONTEND=noninteractive debian:trixie-slim sh -ec '
+              sed -i "s/^Components:.*/Components: main contrib non-free-firmware/" /etc/apt/sources.list.d/debian.sources
+              apt-get update --error-on=any
+              install -m 0644 config/archives/veyra-init.pref.chroot /etc/apt/preferences.d/veyra-init
+              apt-get -s install --no-install-recommends ./target/veyra-desktop_*.deb linux-image-amd64 \
+                $(grep -Ev "[[:space:]]*(#|$)" config/package-lists/veyra.list.chroot)
+              apt-get install -y live-build debootstrap debian-archive-keyring ca-certificates \
+                gnupg squashfs-tools xorriso isolinux syslinux-common grub-pc-bin \
+                grub-efi-amd64-bin mtools dosfstools
+              sh scripts/build-live-image.sh
+            ' 2>&1 | tee "$RUNNER_TEMP/live-build.log"
+        shell: bash
+
+      - name: QEMU live-kernel and graphical-userspace smoke test
+        run: |
+          set -euo pipefail
+          sh scripts/test-live-kernel-boot.sh target/live-build/*.iso 2>&1 | tee "$RUNNER_TEMP/qemu-boot.log"
+        shell: bash
 
       - name: Verify ISO output and create build metadata
         run: |
-          set -eu
-          # live-build runs as root; return ownership so later artifact steps can read/write safely.
-          sudo chown -R "$(id -u):$(id -g)" target/live-build
-          iso=$(find target/live-build -maxdepth 1 -type f -name '*.iso' -size +0c -print -quit)
-          test -n "$iso"
-          test -s "$iso"
-          sha256sum "$iso" > target/live-build/SHA256SUMS
-          sh scripts/write-image-manifest.sh "$iso" target/live-build/BUILD-INFO.txt
-          cat target/live-build/SHA256SUMS
-          cat target/live-build/BUILD-INFO.txt
+          set -euo pipefail
+          sudo chown "$(id -u):$(id -g)" target/live-build
+          cd target/live-build
+          set -- *.iso
+          test "$#" -eq 1
+          iso=$1
+          sh ../../scripts/verify-live-image.sh "$iso" 2>&1 | tee "$RUNNER_TEMP/live-build.log"
+          sha256sum "$iso" > SHA256SUMS
+          sha256sum -c SHA256SUMS
+          sh ../../scripts/write-image-manifest.sh "$iso" BUILD-INFO.txt
+          echo "::notice::Verified $(cat SHA256SUMS) ($(stat -c %s "$iso") bytes)"
+          cat BUILD-INFO.txt
 
-      - name: Upload ISO artifact
+      - name: Report build failure context
+        if: failure()
+        run: |
+          for log in "$RUNNER_TEMP/live-build.log" "$RUNNER_TEMP/qemu-boot.log"; do
+            if test -f "$log"; then
+              tail -20 "$log" | while IFS= read -r line; do
+                echo "::error::${line//%/%25}"
+              done
+            fi
+          done
+
+      - name: Upload ISO and QEMU resource report
         uses: actions/upload-artifact@v4
         with:
           name: veyra-live-amd64
@@ -110,5 +156,6 @@ jobs:
             target/live-build/*.iso
             target/live-build/SHA256SUMS
             target/live-build/BUILD-INFO.txt
+            ${{ runner.temp }}/qemu-boot.log
           if-no-files-found: error
           retention-days: 7
