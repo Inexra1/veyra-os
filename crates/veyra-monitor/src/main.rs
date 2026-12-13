@@ -106,7 +106,11 @@ fn read_top_processes(limit: usize) -> Vec<ProcessInfo> {
                 .and_then(|value| value.split_whitespace().next())
                 .and_then(|value| value.parse::<u64>().ok())
                 .unwrap_or(0);
-            Some(ProcessInfo { pid, name, memory_kib })
+            Some(ProcessInfo {
+                pid,
+                name,
+                memory_kib,
+            })
         })
         .collect::<Vec<_>>();
     processes.sort_by(|a, b| {
@@ -382,8 +386,8 @@ fn confirm_power_action(parent: &ApplicationWindow, action: &'static str, prompt
 #[cfg(test)]
 mod tests {
     use super::{
-        cpu_counters, cpu_usage, format_uptime, memory_values, read_top_processes,
-        sort_processes, ProcessInfo,
+        cpu_counters, cpu_usage, format_uptime, memory_values, read_top_processes, sort_processes,
+        ProcessInfo,
     };
 
     #[test]
