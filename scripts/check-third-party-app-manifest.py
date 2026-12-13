@@ -107,7 +107,8 @@ EXPECTED = {
         "version_prefix": "1.101.63",
         "desktop_id": "brave-browser.desktop",
         "binary": "brave-browser",
-        "license_files": ["/usr/share/doc/brave-browser/copyright"],
+        "license_files": [],
+        "license_source_url": "https://github.com/brave/brave-browser/blob/v1.101.63/LICENSE",
     },
 }
 
@@ -171,8 +172,12 @@ def main() -> None:
         seen_desktop_ids.add(app["desktop_id"])
 
         license_files = app.get("license_files")
-        if not isinstance(license_files, list) or not license_files:
+        if not isinstance(license_files, list):
+            fail(f"{app_id}: license_files must be a list")
+        if not license_files and app_id != "brave":
             fail(f"{app_id}: expected explicit package license/notice paths")
+        if app_id == "brave" and app.get("license_source_url") != expected["license_source_url"]:
+            fail("brave: missing or changed pinned upstream MPL-2.0 license source URL")
         if any(
             not isinstance(path, str)
             or not path.startswith("/")
