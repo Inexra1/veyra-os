@@ -53,6 +53,7 @@ lb config \
     --mirror-chroot https://deb.debian.org/debian/ \
     --mirror-binary https://deb.debian.org/debian/ \
     --security false \
+    --keyring-packages "debian-archive-keyring gnupg" \
     --architectures amd64 \
     --binary-images iso-hybrid \
     --debian-installer disabled \
