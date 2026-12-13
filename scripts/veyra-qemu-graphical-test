@@ -1,0 +1,160 @@
+#!/bin/sh
+# Guest-side readiness and resource report, enabled only for QEMU tests.
+set -eu
+
+# The test passes console=ttyS0; /dev/console routes these markers to serial.
+exec > /dev/console 2>&1
+printf '%s\n' 'VEYRA_GRAPHICAL_SESSION_REPORT_BEGIN'
+failures=0
+report_check() {
+    label=$1
+    result=$2
+    printf 'VEYRA_GRAPHICAL_CHECK_%s=%s\n' "$label" "$result"
+    if [ "$result" != PASS ]; then
+        failures=$((failures + 1))
+    fi
+}
+
+user_uid=$(id -u user 2>/dev/null || true)
+if [ -n "$user_uid" ] && [ "$user_uid" -gt 0 ]; then
+    report_check live_user PASS
+else
+    report_check live_user FAIL
+fi
+
+# graphical.target alone is not sufficient: wait for a real Wayland compositor,
+# its layer-shell panel/dock, and a connected virtual DRM output.
+deadline=$(( $(date +%s) + 180 ))
+labwc_pid=
+panel_pid=
+dock_pid=
+mako_pid=
+wayland_display=
+runtime_dir="/run/user/${user_uid:-missing}"
+wayland_socket=
+drm_connector=
+while [ "$(date +%s)" -lt "$deadline" ]; do
+    if systemctl is-active --quiet graphical.target; then
+        graphical_target=PASS
+    else
+        graphical_target=FAIL
+    fi
+    if systemctl is-active --quiet greetd.service; then
+        greetd=PASS
+    else
+        greetd=FAIL
+    fi
+
+    if [ -n "$user_uid" ]; then
+        labwc_pid=$(pgrep -u "$user_uid" -x labwc 2>/dev/null | head -n 1 || true)
+        panel_pid=$(pgrep -u "$user_uid" -x veyra-panel 2>/dev/null | head -n 1 || true)
+        dock_pid=$(pgrep -u "$user_uid" -x veyra-dock 2>/dev/null | head -n 1 || true)
+        mako_pid=$(pgrep -u "$user_uid" -x mako 2>/dev/null | head -n 1 || true)
+    fi
+
+    wayland_display=
+    runtime_dir="/run/user/${user_uid:-missing}"
+    client_pid=${panel_pid:-$labwc_pid}
+    if [ -n "$client_pid" ] && [ -r "/proc/$client_pid/environ" ]; then
+        client_environment=$(tr '\000' '\n' < "/proc/$client_pid/environ")
+        wayland_display=$(printf '%s\n' "$client_environment" | sed -n 's/^WAYLAND_DISPLAY=//p' | head -n 1)
+        session_runtime_dir=$(printf '%s\n' "$client_environment" | sed -n 's/^XDG_RUNTIME_DIR=//p' | head -n 1)
+        [ -z "$session_runtime_dir" ] || runtime_dir=$session_runtime_dir
+    fi
+
+    wayland_socket=
+    case "$wayland_display" in
+        /*) [ -S "$wayland_display" ] && wayland_socket=$wayland_display ;;
+        ?*) [ -S "$runtime_dir/$wayland_display" ] && wayland_socket="$runtime_dir/$wayland_display" ;;
+    esac
+    if [ -z "$wayland_socket" ]; then
+        for socket_file in "$runtime_dir"/wayland-*; do
+            [ -S "$socket_file" ] || continue
+            wayland_socket=$socket_file
+            break
+        done
+    fi
+
+    drm_connector=
+    for status_file in /sys/class/drm/card*-*/status; do
+        [ -r "$status_file" ] || continue
+        if [ "$(cat "$status_file")" = connected ]; then
+            drm_connector=${status_file%/status}
+            break
+        fi
+    done
+
+    if [ "$graphical_target" = PASS ] && [ "$greetd" = PASS ] \
+        && [ -n "$labwc_pid" ] && [ -n "$panel_pid" ] && [ -n "$dock_pid" ] \
+        && [ -n "$mako_pid" ] && [ -n "$wayland_socket" ] \
+        && [ -n "$drm_connector" ]; then
+        break
+    fi
+    sleep 2
+done
+
+report_check graphical_target "${graphical_target:-FAIL}"
+report_check greetd_service "${greetd:-FAIL}"
+if [ -r /etc/greetd/config.toml ] && awk '
+    /^\[initial_session\]$/ { in_initial = 1; next }
+    /^\[/ { in_initial = 0 }
+    in_initial && $0 == "command = \"/usr/bin/veyra-session\"" { command_ok = 1 }
+    in_initial && $0 == "user = \"user\"" { user_ok = 1 }
+    END { exit !(command_ok && user_ok) }
+' /etc/greetd/config.toml; then
+    report_check greetd_live_user_config PASS
+else
+    report_check greetd_live_user_config FAIL
+fi
+[ -n "$labwc_pid" ] && report_check labwc_process PASS || report_check labwc_process FAIL
+[ -n "$panel_pid" ] && report_check panel_process PASS || report_check panel_process FAIL
+[ -n "$dock_pid" ] && report_check dock_process PASS || report_check dock_process FAIL
+[ -n "$mako_pid" ] && report_check mako_process PASS || report_check mako_process FAIL
+[ -n "$wayland_socket" ] && report_check wayland_socket PASS || report_check wayland_socket FAIL
+[ -n "$drm_connector" ] && report_check drm_display_connected PASS || report_check drm_display_connected FAIL
+
+if [ -n "$labwc_pid" ] && [ -r "/proc/$labwc_pid/environ" ]; then
+    session_environment=$(tr '\000' '\n' < "/proc/$labwc_pid/environ")
+    if printf '%s\n' "$session_environment" | grep -Fxq 'XDG_SESSION_TYPE=wayland' \
+        && printf '%s\n' "$session_environment" | grep -Fxq 'XDG_SESSION_DESKTOP=veyra' \
+        && printf '%s\n' "$session_environment" | grep -Fxq 'XDG_CURRENT_DESKTOP=Veyra'; then
+        report_check veyra_wayland_session_identity PASS
+    else
+        report_check veyra_wayland_session_identity FAIL
+    fi
+else
+    report_check veyra_wayland_session_identity FAIL
+fi
+
+if [ "$failures" -ne 0 ]; then
+    printf 'VEYRA_GRAPHICAL_SESSION_RESULT=FAIL checks=%s\n' "$failures"
+    printf '%s\n' 'VEYRA_GRAPHICAL_SESSION_REPORT_END'
+    exit 1
+fi
+
+printf '%s\n' 'VEYRA_GRAPHICAL_SESSION_RESULT=PASS'
+# Allow the desktop to settle for the requested two minutes before sampling.
+sleep 120
+awk '/MemTotal:/ {total=$2} /MemAvailable:/ {available=$2} END {
+  used=total-available
+  printf "Guest_RAM_total_kB=%d\nGuest_RAM_available_kB=%d\nGuest_RAM_used_kB=%d\nGuest_RAM_used_percent=%.1f\n", total, available, used, (total ? used*100/total : 0)
+}' /proc/meminfo
+read_cpu() {
+    awk '/^cpu / {idle=$5+$6; total=0; for (i=2; i<=NF; i++) total+=$i; print total, idle}' /proc/stat
+}
+set -- $(read_cpu)
+total1=$1
+idle1=$2
+sleep 5
+set -- $(read_cpu)
+total2=$1
+idle2=$2
+awk -v t1="$total1" -v i1="$idle1" -v t2="$total2" -v i2="$idle2" 'BEGIN {
+  dt=t2-t1; di=i2-i1; busy=(dt>0 ? (dt-di)*100/dt : 0)
+  printf "Guest_CPU_busy_percent_over_5s=%.1f\n", busy
+}'
+printf '%s\n' 'Top_processes_by_RAM_RSS:'
+ps -eo pid,user,comm,%cpu,rss --sort=-rss | head -n 10
+printf '%s\n' 'QEMU_CPU_frequency_limit=not_enforced_by_TCG'
+printf '%s\n' 'DDR3L_voltage_and_memory_timings=not_emulated'
+printf '%s\n' 'VEYRA_GRAPHICAL_SESSION_REPORT_END'

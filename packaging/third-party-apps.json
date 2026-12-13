@@ -1,0 +1,107 @@
+{
+  "schema_version": 1,
+  "target_architecture": "amd64",
+  "debian_suite": "trixie",
+  "apps": [
+    {
+      "id": "wordcraft",
+      "name": "WordCraft",
+      "repository": "storytold/wordcraft",
+      "tag": "v0.21.0",
+      "asset": "wordcraft-0.21.0-linux-x86_64.deb",
+      "sha256": "139cc656e75fb1a4c945dece297877d0c24c09138f58e58a0431965ff4b7b356",
+      "size_bytes": 176692880,
+      "package": "wordcraft",
+      "version_prefix": "0.21.0",
+      "license": "MIT OR Apache-2.0; bundled third-party materials are documented in the package NOTICE and ATTRIBUTION files",
+      "desktop_id": "ai.storyteller.wordcraft.desktop",
+      "binary": "wordcraft",
+      "license_files": [
+        "/usr/share/doc/wordcraft/LICENSE-MIT",
+        "/usr/share/doc/wordcraft/LICENSE-APACHE",
+        "/usr/share/doc/wordcraft/NOTICE",
+        "/usr/share/doc/wordcraft/ATTRIBUTION.md"
+      ]
+    },
+    {
+      "id": "gridcraft",
+      "name": "GridCraft",
+      "repository": "storytold/gridcraft",
+      "tag": "v0.20.0",
+      "asset": "gridcraft-0.20.0-linux-x86_64.deb",
+      "sha256": "d1ef4643993a770c53bb9b884550dd991c79ba7e8f41174750b8769c6c062958",
+      "size_bytes": 64781604,
+      "package": "gridcraft",
+      "version_prefix": "0.20.0",
+      "license": "MIT OR Apache-2.0; bundled third-party materials are documented in the package NOTICE and ATTRIBUTION files",
+      "desktop_id": "ai.storyteller.gridcraft.desktop",
+      "binary": "gridcraft",
+      "license_files": [
+        "/usr/share/doc/gridcraft/LICENSE-MIT",
+        "/usr/share/doc/gridcraft/LICENSE-APACHE",
+        "/usr/share/doc/gridcraft/NOTICE",
+        "/usr/share/doc/gridcraft/ATTRIBUTION.md"
+      ]
+    },
+    {
+      "id": "deckcraft",
+      "name": "DeckCraft",
+      "repository": "storytold/deckcraft",
+      "tag": "v0.20.0",
+      "asset": "deckcraft-0.20.0-linux-x86_64.deb",
+      "sha256": "523211d540a89bf9e9750ed08dfe5b00a35a7c33e8b0fba3175d542601be58b7",
+      "size_bytes": 112844680,
+      "package": "deckcraft",
+      "version_prefix": "0.20.0",
+      "license": "MIT OR Apache-2.0; bundled third-party materials are documented in the package NOTICE and ATTRIBUTION files",
+      "desktop_id": "ai.storyteller.deckcraft.desktop",
+      "binary": "deckcraft",
+      "license_files": [
+        "/usr/share/doc/deckcraft/LICENSE-MIT",
+        "/usr/share/doc/deckcraft/LICENSE-APACHE",
+        "/usr/share/doc/deckcraft/NOTICE",
+        "/usr/share/doc/deckcraft/ATTRIBUTION.md"
+      ]
+    },
+    {
+      "id": "bluej",
+      "name": "BlueJ",
+      "repository": "k-pet-group/BlueJ-Greenfoot",
+      "tag": "BLUEJ-RELEASE-6.0.1",
+      "asset": "BlueJ-linux-x64-6.0.1.deb",
+      "sha256": "9fc8d2bcd69dc7076e020f060545c3102acf224b432f565513e2dcba8f4a50dc",
+      "size_bytes": 303561508,
+      "package": "bluej",
+      "version_prefix": "6.0.1",
+      "license": "GPL-2.0 with the Classpath Exception; package also carries third-party license texts",
+      "desktop_id": "bluej.desktop",
+      "binary": "bluej",
+      "license_files": [
+        "/usr/share/doc/BlueJ/LICENSE.txt",
+        "/usr/share/doc/BlueJ/THIRDPARTYLICENSE.txt"
+      ]
+    },
+    {
+      "id": "brave",
+      "name": "Brave Browser",
+      "repository": "brave/brave-browser",
+      "tag": "v1.101.63",
+      "asset": "brave-browser_1.101.63_amd64.deb",
+      "sha256": "8db33b1a10e22976d1f5fd5f10de43c9b9c8dc45a2de7fcd271e20e6de650396",
+      "size_bytes": 160674000,
+      "package": "brave-browser",
+      "version_prefix": "1.101.63",
+      "license": "MPL-2.0 for Brave source; redistributed Chromium and bundled components retain their respective upstream notices",
+      "desktop_id": "brave-browser.desktop",
+      "binary": "brave-browser",
+      "license_files": [
+        "/usr/share/doc/brave-browser/copyright"
+      ]
+    }
+  ],
+  "openjdk": {
+    "package": "default-jdk",
+    "source": "Debian 13 Trixie APT archive",
+    "purpose": "System Java compiler and runtime for Java programs; BlueJ's official package bundles its own runtime."
+  }
+}

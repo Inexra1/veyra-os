@@ -104,6 +104,30 @@ unsafe fn copy_native_string(value: *const c_char) -> Option<String> {
     )
 }
 
+/// Resolve a compositor app ID to the user-visible name of an installed
+/// desktop entry. This is used by the panel's active-application label; it does
+/// not provide or imply a global application menu.
+pub fn application_name_for_id<'a>(apps: &'a [AppEntry], app_id: &str) -> Option<&'a str> {
+    let app_id = app_id.trim_end_matches(".desktop");
+    if app_id.is_empty() {
+        return None;
+    }
+    apps.iter().find_map(|app| {
+        let desktop_id = app
+            .desktop_id
+            .strip_suffix(".desktop")
+            .unwrap_or(&app.desktop_id);
+        let executable = std::path::Path::new(&app.executable)
+            .file_name()
+            .and_then(|name| name.to_str())
+            .unwrap_or(&app.executable);
+        (desktop_id.eq_ignore_ascii_case(app_id)
+            || executable.eq_ignore_ascii_case(app_id)
+            || app.name.eq_ignore_ascii_case(app_id))
+        .then_some(app.name.as_str())
+    })
+}
+
 /// Search applications by name, desktop ID or executable.
 ///
 /// All query words must match. Prefix matches rank ahead of ordinary
@@ -163,9 +187,41 @@ pub fn search_apps<'a>(apps: &'a [AppEntry], query: &str) -> Vec<&'a AppEntry> {
     ranked.into_iter().map(|(_, app)| app).collect()
 }
 
+/// Direction for moving through the launcher's current result list.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum SelectionDirection {
+    Previous,
+    Next,
+}
+
+/// Return the adjacent result index without wrapping at either end.
+///
+/// With no current selection, moving down starts at the first result and moving
+/// up starts at the last. An empty list has no selectable result.
+pub fn adjacent_selection_index(
+    current: Option<usize>,
+    result_count: usize,
+    direction: SelectionDirection,
+) -> Option<usize> {
+    if result_count == 0 {
+        return None;
+    }
+
+    let current = current.filter(|index| *index < result_count);
+    match (current, direction) {
+        (None, SelectionDirection::Next) => Some(0),
+        (None, SelectionDirection::Previous) => Some(result_count - 1),
+        (Some(index), SelectionDirection::Next) => Some((index + 1).min(result_count - 1)),
+        (Some(index), SelectionDirection::Previous) => Some(index.saturating_sub(1)),
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{search_apps, AppEntry};
+    use super::{
+        adjacent_selection_index, application_name_for_id, search_apps, AppEntry,
+        SelectionDirection,
+    };
 
     fn sample_apps() -> Vec<AppEntry> {
         vec![
@@ -185,6 +241,38 @@ mod tests {
                 executable: "veyra-settings".into(),
             },
         ]
+    }
+
+    #[test]
+    fn compositor_app_ids_resolve_to_installed_desktop_names() {
+        let apps = vec![
+            AppEntry {
+                desktop_id: "ai.storyteller.wordcraft.desktop".into(),
+                name: "WordCraft".into(),
+                executable: "wordcraft".into(),
+            },
+            AppEntry {
+                desktop_id: "bluej.desktop".into(),
+                name: "BlueJ".into(),
+                executable: "/usr/bin/bluej".into(),
+            },
+            AppEntry {
+                desktop_id: "brave-browser.desktop".into(),
+                name: "Brave Web Browser".into(),
+                executable: "brave-browser".into(),
+            },
+        ];
+        assert_eq!(
+            application_name_for_id(&apps, "ai.storyteller.wordcraft"),
+            Some("WordCraft")
+        );
+        assert_eq!(application_name_for_id(&apps, "bluej"), Some("BlueJ"));
+        assert_eq!(
+            application_name_for_id(&apps, "brave-browser"),
+            Some("Brave Web Browser")
+        );
+        assert_eq!(application_name_for_id(&apps, "missing"), None);
+        assert_eq!(application_name_for_id(&apps, ""), None);
     }
 
     #[test]
@@ -236,5 +324,53 @@ mod tests {
         ];
         let results = search_apps(&apps, "Text Editor");
         assert_eq!(results[0].name, "Text Editor");
+    }
+
+    #[test]
+    fn next_selection_starts_first_and_stops_at_last() {
+        assert_eq!(
+            adjacent_selection_index(None, 3, SelectionDirection::Next),
+            Some(0)
+        );
+        assert_eq!(
+            adjacent_selection_index(Some(1), 3, SelectionDirection::Next),
+            Some(2)
+        );
+        assert_eq!(
+            adjacent_selection_index(Some(2), 3, SelectionDirection::Next),
+            Some(2)
+        );
+    }
+
+    #[test]
+    fn previous_selection_starts_last_and_stops_at_first() {
+        assert_eq!(
+            adjacent_selection_index(None, 3, SelectionDirection::Previous),
+            Some(2)
+        );
+        assert_eq!(
+            adjacent_selection_index(Some(1), 3, SelectionDirection::Previous),
+            Some(0)
+        );
+        assert_eq!(
+            adjacent_selection_index(Some(0), 3, SelectionDirection::Previous),
+            Some(0)
+        );
+    }
+
+    #[test]
+    fn selection_handles_empty_results_and_stale_indices() {
+        assert_eq!(
+            adjacent_selection_index(None, 0, SelectionDirection::Next),
+            None
+        );
+        assert_eq!(
+            adjacent_selection_index(Some(7), 3, SelectionDirection::Next),
+            Some(0)
+        );
+        assert_eq!(
+            adjacent_selection_index(Some(7), 3, SelectionDirection::Previous),
+            Some(2)
+        );
     }
 }

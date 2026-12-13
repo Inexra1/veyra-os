@@ -12,7 +12,7 @@ Veyra combines Debian's maintained Linux foundation with an original graphical W
 
 ## Initial design
 
-- Base: Debian stable
+- Base: Debian 13 (Trixie)
 - Kernel: upstream Debian Linux kernel
 - Init/service manager: systemd
 - Display protocol: Wayland
@@ -40,7 +40,7 @@ Veyra aims to keep the desktop lightweight. An idle-memory target below 1 GiB is
 
 ## Current development status
 
-The repository contains initial GTK4 panel and dock applications, a launcher, settings application, system monitor, read-only diagnostics utility, installer preflight, Debian packaging and a GitHub Actions live-image workflow. Some desktop integrations still require live-session validation. The ISO build has not yet completed successfully, and no write-capable installer is available.
+The repository contains GTK4 panel and dock applications, a launcher, settings application, system monitor, read-only diagnostics utility, installer preflight, Debian packaging and a GitHub Actions live-image workflow. The workflow is configured to inspect ISO contents and run a QEMU live-kernel graphical-session smoke test, but this branch has not established a successful native build or graphical ISO test. Full BIOS/UEFI bootloader startup, interactive desktop usability and hardware testing remain outstanding. No write-capable installer is available.
 
 See the [roadmap](docs/ROADMAP.md) for completed and outstanding milestones. Do not treat a checked-in prototype or configuration file as proof that a feature has been tested on a running desktop.
 

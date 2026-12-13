@@ -1,0 +1,9 @@
+#!/bin/sh
+# Enable a dormant readiness/resource reporter used only by the QEMU smoke test.
+# Its systemd unit is gated by a dedicated kernel command-line flag.
+set -eu
+
+install -d -m 0755 /usr/local/sbin /etc/systemd/system
+chmod 0755 /usr/local/sbin/veyra-qemu-graphical-test
+chmod 0644 /etc/systemd/system/veyra-qemu-graphical-test.service
+systemctl enable veyra-qemu-graphical-test.service

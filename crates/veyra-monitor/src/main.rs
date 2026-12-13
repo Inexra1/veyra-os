@@ -7,6 +7,7 @@ use std::cell::Cell;
 use std::fs;
 use std::process::Command;
 use std::rc::Rc;
+use veyra_appearance::watch_settings;
 
 const APP_ID: &str = "org.veyra.Monitor";
 
@@ -207,7 +208,13 @@ fn gib(kib: u64) -> f64 {
 
 fn main() {
     let application = Application::builder().application_id(APP_ID).build();
-    application.connect_activate(build_window);
+    let appearance_watched = Cell::new(false);
+    application.connect_activate(move |application| {
+        if !appearance_watched.replace(true) {
+            watch_settings(application, |_| {});
+        }
+        build_window(application);
+    });
     application.run();
 }
 

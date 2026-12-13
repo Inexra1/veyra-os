@@ -9,9 +9,10 @@ pub use system_status::{read_system_status, SystemStatus};
 pub mod workspaces;
 pub use workspaces::{activate_workspace, spawn_workspace_monitor, WorkspaceSnapshot};
 
-use gtk::prelude::*;
-use gtk::{gdk::Display, Application, ApplicationWindow, CssProvider};
+use gtk::{Application, ApplicationWindow};
+use std::path::Path;
 use std::process::Command;
+use veyra_appearance::ClockFormat;
 
 unsafe extern "C" {
     fn veyra_layer_shell_configure_panel(window: *mut gtk::ffi::GtkWindow);
@@ -44,45 +45,38 @@ pub fn shell_window(app: &Application, title: &str, width: i32, height: i32) -> 
         .build()
 }
 
-/// Install a small, opaque-by-default Veyra visual theme.
-pub fn install_shell_css() {
-    let Some(display) = Display::default() else {
-        return;
-    };
-    let provider = CssProvider::new();
-    provider.load_from_data(
-        r#"window { background: transparent; }
-.veyra-surface { background: #182131; color: #f3f6fb; border: 1px solid #34445d; }
-.veyra-button { background: transparent; color: #f3f6fb; border: 0; border-radius: 9px; padding: 6px 12px; }
-.veyra-button:hover { background: #2b3a50; }
-.veyra-workspace-active { background: #30425c; color: #91bdff; font-weight: 700; }
-.veyra-muted { color: #b8c5d8; }
-.veyra-mark { color: #82b4ff; font-weight: 800; }
-.veyra-dock-item { background: #202d40; color: #f3f6fb; border: 1px solid #3a4b64; border-radius: 13px; padding: 8px 10px; min-width: 66px; }
-.veyra-dock-item:hover { background: #30425c; }
-.veyra-dock-glyph { color: #91bdff; font-size: 22px; font-weight: 700; }
-.veyra-dock-label { color: #e4ebf5; font-size: 10px; }"#,
-    );
-    gtk::style_context_add_provider_for_display(
-        &display,
-        &provider,
-        gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
-    );
+/// Whether a named executable is available in the current session's PATH.
+pub fn command_available(program: &str) -> bool {
+    if program.contains('/') {
+        return Path::new(program).is_file();
+    }
+    std::env::var_os("PATH")
+        .into_iter()
+        .flat_map(|paths| std::env::split_paths(&paths).collect::<Vec<_>>())
+        .any(|directory| directory.join(program).is_file())
 }
 
-/// Start a desktop application without blocking the GTK event loop.
+/// Start a desktop command without blocking the GTK event loop.
 pub fn launch(program: &str) {
-    if let Err(error) = Command::new(program).spawn() {
-        eprintln!("Veyra shell: could not start {program}: {error}");
+    let _ = launch_with_args(program, &[]);
+}
+
+/// Start a desktop command with fixed arguments without blocking GTK.
+pub fn launch_with_args(program: &str, args: &[&str]) -> bool {
+    match Command::new(program).args(args).spawn() {
+        Ok(_) => true,
+        Err(error) => {
+            eprintln!("Veyra shell: could not start {program}: {error}");
+            false
+        }
     }
 }
 
-/// Update a clock label from the local system clock.
-pub fn update_clock(label: &gtk::Label) {
+/// Update a panel label using a saved clock-format preference.
+pub fn update_clock(label: &gtk::Label, format: ClockFormat) {
     let value = gtk::glib::DateTime::now_local()
         .ok()
-        .and_then(|now| now.format("%a  %d %b  %H:%M").ok())
-        .map(|formatted| formatted.to_string())
+        .and_then(|now| veyra_appearance::format_clock(&now, format))
         .unwrap_or_else(|| "Time unavailable".to_owned());
     label.set_text(&value);
 }

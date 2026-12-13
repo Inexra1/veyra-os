@@ -1,58 +1,24 @@
 use gtk::prelude::*;
 use gtk::{
-    Application, ApplicationWindow, Box as GtkBox, Button, CheckButton, ComboBoxText, Label,
-    Orientation, ScrolledWindow,
+    Application, ApplicationWindow, Box as GtkBox, CheckButton, ComboBoxText, Label, Orientation,
+    ScrolledWindow,
 };
+use std::cell::Cell;
 use std::cell::RefCell;
 use std::fs;
 use std::path::PathBuf;
 use std::rc::Rc;
-use veyra_settings_core::{EffectLevel, MotionProfile, MotionSettings};
+use veyra_appearance::{
+    config_dir, load_settings, save_settings, watch_settings, AccentColor, ClockFormat,
+    DesktopSettings, DockDensity, ThemeMode,
+};
+use veyra_launcher_core::AppCatalog;
 use veyra_shell_core::{parse_dock_pins, DockItem};
 
 const APP_ID: &str = "org.veyra.Settings";
 
-fn settings_path() -> PathBuf {
-    let base = std::env::var_os("XDG_CONFIG_HOME")
-        .map(PathBuf::from)
-        .or_else(|| std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".config")))
-        .unwrap_or_else(|| PathBuf::from(".config"));
-    base.join("veyra").join("settings.toml")
-}
-
-fn load_settings() -> MotionSettings {
-    fs::read_to_string(settings_path())
-        .ok()
-        .and_then(|text| toml::from_str(&text).ok())
-        .unwrap_or_default()
-}
-
-fn save_settings(settings: &MotionSettings) {
-    let path = settings_path();
-    let Some(parent) = path.parent() else {
-        eprintln!("Veyra Settings: invalid settings directory");
-        return;
-    };
-    if let Err(error) = fs::create_dir_all(parent) {
-        eprintln!("Veyra Settings: could not create settings directory: {error}");
-        return;
-    }
-    match toml::to_string_pretty(settings) {
-        Ok(contents) => {
-            if let Err(error) = fs::write(path, contents) {
-                eprintln!("Veyra Settings: could not save preferences: {error}");
-            }
-        }
-        Err(error) => eprintln!("Veyra Settings: could not encode preferences: {error}"),
-    }
-}
-
 fn dock_path() -> PathBuf {
-    let base = std::env::var_os("XDG_CONFIG_HOME")
-        .map(PathBuf::from)
-        .or_else(|| std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".config")))
-        .unwrap_or_else(|| PathBuf::from(".config"));
-    base.join("veyra").join("dock.conf")
+    config_dir().join("dock.conf")
 }
 
 fn load_dock_pins() -> Vec<DockItem> {
@@ -76,7 +42,7 @@ fn save_dock_pins(pins: &[DockItem]) {
         .iter()
         .map(|item| format!("{}|{}\n", item.desktop_id, item.label))
         .collect::<String>();
-    let temporary = path.with_extension("conf.tmp");
+    let temporary = parent.join(format!(".dock.conf.tmp-{}", std::process::id()));
     if let Err(error) = fs::write(&temporary, contents) {
         eprintln!("Veyra Settings: could not write dock configuration: {error}");
         return;
@@ -87,9 +53,21 @@ fn save_dock_pins(pins: &[DockItem]) {
     }
 }
 
+fn persist(settings: &DesktopSettings) {
+    if let Err(error) = save_settings(settings) {
+        eprintln!("Veyra Settings: could not save preferences: {error}");
+    }
+}
+
 fn main() {
     let application = Application::builder().application_id(APP_ID).build();
-    application.connect_activate(build_window);
+    let appearance_watched = Cell::new(false);
+    application.connect_activate(move |application| {
+        if !appearance_watched.replace(true) {
+            watch_settings(application, |_| {});
+        }
+        build_window(application);
+    });
     application.run();
 }
 
@@ -99,7 +77,7 @@ fn build_window(application: &Application) {
         .application(application)
         .title("Veyra Settings")
         .default_width(720)
-        .default_height(760)
+        .default_height(700)
         .resizable(true)
         .build();
 
@@ -109,129 +87,128 @@ fn build_window(application: &Application) {
     page.set_margin_start(26);
     page.set_margin_end(26);
 
-    let heading = Label::new(Some("Appearance & Motion"));
+    let heading = Label::new(Some("Appearance & Shell"));
     heading.add_css_class("title-1");
+    heading.add_css_class("veyra-accent");
     heading.set_halign(gtk::Align::Start);
     page.append(&heading);
 
     let intro = Label::new(Some(
-        "Shape the look and movement of your Veyra desktop. Choose a preset, then adjust individual effects.",
+        "Choose a calm Veyra look and tune the shell controls. Appearance changes apply to running Veyra GTK apps; preferences are saved for this user.",
     ));
     intro.set_wrap(true);
     intro.set_halign(gtk::Align::Start);
     intro.add_css_class("dim-label");
     page.append(&intro);
 
-    let profile_label = Label::new(Some("Motion profile"));
-    profile_label.set_halign(gtk::Align::Start);
-    page.append(&profile_label);
-    let profile = ComboBoxText::new();
-    profile.append(Some("subtle"), "Subtle — minimal movement");
-    profile.append(Some("balanced"), "Balanced — gentle transitions");
-    profile.append(Some("expressive"), "Expressive — more visual movement");
-    profile.append(Some("custom"), "Custom — individual choices");
-    profile.set_active_id(Some(profile_id(settings.borrow().profile)));
-    page.append(&profile);
+    append_section_heading(&page, "Theme and colour");
+    let theme = combo_row(
+        &page,
+        "Theme",
+        &[
+            ("system", "System preference"),
+            ("light", "Light"),
+            ("dark", "Dark"),
+        ],
+        theme_id(settings.borrow().theme_mode),
+    );
+    let settings_for_theme = Rc::clone(&settings);
+    theme.connect_changed(move |combo| {
+        let Some(mode) = combo.active_id().and_then(|id| parse_theme(&id)) else {
+            return;
+        };
+        let mut settings = settings_for_theme.borrow_mut();
+        settings.theme_mode = mode;
+        persist(&settings);
+    });
 
-    let reduce = CheckButton::with_label("Reduce motion");
-    reduce.set_active(settings.borrow().reduce_motion);
-    page.append(&reduce);
-    let reduce_help = Label::new(Some(
-        "Overrides decorative transitions, dock magnification and animated wallpaper without erasing your saved choices.",
+    let accent = combo_row(
+        &page,
+        "Accent colour",
+        &[
+            ("veyra_blue", "Veyra blue"),
+            ("teal", "Teal"),
+            ("violet", "Violet"),
+            ("amber", "Amber"),
+        ],
+        accent_id(settings.borrow().accent_color),
+    );
+    let settings_for_accent = Rc::clone(&settings);
+    accent.connect_changed(move |combo| {
+        let Some(color) = combo.active_id().and_then(|id| parse_accent(&id)) else {
+            return;
+        };
+        let mut settings = settings_for_accent.borrow_mut();
+        settings.accent_color = color;
+        persist(&settings);
+    });
+
+    append_section_heading(&page, "Panel and dock");
+    let clock = combo_row(
+        &page,
+        "Clock format",
+        &[
+            ("local", "Follow system locale"),
+            ("twenty_four_hour", "24-hour"),
+            ("twelve_hour", "12-hour"),
+        ],
+        clock_id(settings.borrow().clock_format),
+    );
+    let settings_for_clock = Rc::clone(&settings);
+    clock.connect_changed(move |combo| {
+        let Some(format) = combo.active_id().and_then(|id| parse_clock(&id)) else {
+            return;
+        };
+        let mut settings = settings_for_clock.borrow_mut();
+        settings.clock_format = format;
+        persist(&settings);
+    });
+
+    let density = combo_row(
+        &page,
+        "Dock size",
+        &[("compact", "Compact"), ("comfortable", "Comfortable")],
+        density_id(settings.borrow().dock_density),
+    );
+    let settings_for_density = Rc::clone(&settings);
+    density.connect_changed(move |combo| {
+        let Some(density) = combo.active_id().and_then(|id| parse_density(&id)) else {
+            return;
+        };
+        let mut settings = settings_for_density.borrow_mut();
+        settings.dock_density = density;
+        persist(&settings);
+    });
+
+    add_setting_toggle(
+        &page,
+        "Show system resource summary",
+        "Show the low-frequency RAM and load summary in the top panel.",
+        settings.borrow().show_resource_summary,
+        &settings,
+        |settings, enabled| settings.show_resource_summary = enabled,
+    );
+
+    append_section_heading(&page, "Motion and accessibility");
+    add_setting_toggle(
+        &page,
+        "Reduce motion",
+        "Disables Veyra's optional short hover transitions. The shell uses no continuous animation, blur or default dock magnification.",
+        settings.borrow().reduce_motion,
+        &settings,
+        |settings, enabled| settings.reduce_motion = enabled,
+    );
+    let motion_note = Label::new(Some(
+        "Window animations, live wallpaper, transparency, blur and compositor decoration controls are not exposed: the current labwc session has no verified Veyra integration for them. No global application menus are implied.",
     ));
-    reduce_help.set_wrap(true);
-    reduce_help.set_halign(gtk::Align::Start);
-    reduce_help.add_css_class("dim-label");
-    page.append(&reduce_help);
+    motion_note.set_wrap(true);
+    motion_note.set_halign(gtk::Align::Start);
+    motion_note.add_css_class("dim-label");
+    page.append(&motion_note);
 
-    let separator = gtk::Separator::new(Orientation::Horizontal);
-    page.append(&separator);
-    let effects_heading = Label::new(Some("Individual effects"));
-    effects_heading.add_css_class("title-2");
-    effects_heading.set_halign(gtk::Align::Start);
-    page.append(&effects_heading);
-
-    add_effect(
-        &page,
-        &settings,
-        "Window transitions",
-        "Brief movement when windows open or close. Performance impact: Low.",
-        |s| s.window_open_close != EffectLevel::Off,
-        |s, on| s.window_open_close = level(on),
-    );
-    add_effect(
-        &page,
-        &settings,
-        "Minimize and restore",
-        "Adds a short transition when a window is minimized or restored. Performance impact: Low.",
-        |s| s.minimize_restore != EffectLevel::Off,
-        |s, on| s.minimize_restore = level(on),
-    );
-    add_effect(
-        &page,
-        &settings,
-        "Workspace transitions",
-        "Visual movement when changing virtual desktops. Performance impact: Moderate.",
-        |s| s.workspace_transition != EffectLevel::Off,
-        |s, on| s.workspace_transition = level(on),
-    );
-    add_effect(
-        &page,
-        &settings,
-        "Dock magnification",
-        "Enlarges dock items near the pointer. Performance impact: Moderate.",
-        |s| s.dock_magnification != EffectLevel::Off,
-        |s, on| s.dock_magnification = level(on),
-    );
-    add_effect(
-        &page,
-        &settings,
-        "Button feedback",
-        "A brief highlight when controls are used. Performance impact: Very low.",
-        |s| s.button_feedback != EffectLevel::Off,
-        |s, on| s.button_feedback = level(on),
-    );
-    add_effect(
-        &page,
-        &settings,
-        "Transparency",
-        "Lets desktop surfaces show some content behind them. Performance impact: Moderate.",
-        |s| s.transparency != EffectLevel::Off,
-        |s, on| s.transparency = level(on),
-    );
-    add_effect(
-        &page,
-        &settings,
-        "Background blur",
-        "Softens content behind translucent surfaces. Performance impact: High.",
-        |s| s.background_blur != EffectLevel::Off,
-        |s, on| s.background_blur = level(on),
-    );
-    add_effect(
-        &page,
-        &settings,
-        "Window shadows",
-        "Adds subtle depth around windows. Performance impact: Low.",
-        |s| s.window_shadows != EffectLevel::Off,
-        |s, on| s.window_shadows = level(on),
-    );
-    add_effect(
-        &page,
-        &settings,
-        "Animated wallpaper",
-        "Continuously changes the desktop background. Performance impact: High.",
-        |s| s.animated_wallpaper,
-        |s, on| s.animated_wallpaper = on,
-    );
-
-    let dock_separator = gtk::Separator::new(Orientation::Horizontal);
-    page.append(&dock_separator);
-    let dock_heading = Label::new(Some("Dock"));
-    dock_heading.add_css_class("title-2");
-    dock_heading.set_halign(gtk::Align::Start);
-    page.append(&dock_heading);
+    append_section_heading(&page, "Dock favourites");
     let dock_help = Label::new(Some(
-        "Choose which built-in Veyra dock shortcuts stay pinned. Changes are saved for this user.",
+        "Pin any currently installed application. The order of existing pins is kept; new favourites are appended. Changes update the dock without restarting the session.",
     ));
     dock_help.set_wrap(true);
     dock_help.set_halign(gtk::Align::Start);
@@ -239,90 +216,67 @@ fn build_window(application: &Application) {
     page.append(&dock_help);
 
     let dock_pins = Rc::new(RefCell::new(load_dock_pins()));
-    for (desktop_id, label) in [
-        ("veyra-launcher.desktop", "Apps"),
-        ("pcmanfm.desktop", "Files"),
-        ("foot.desktop", "Terminal"),
-        ("org.veyra.Settings.desktop", "Settings"),
-    ] {
-        let toggle = CheckButton::with_label(label);
-        toggle.set_active(
-            dock_pins
-                .borrow()
-                .iter()
-                .any(|item| item.desktop_id == desktop_id),
-        );
-        let pins_for_toggle = Rc::clone(&dock_pins);
-        toggle.connect_toggled(move |button| {
-            let mut pins = pins_for_toggle.borrow_mut();
-            if button.is_active() {
-                if !pins.iter().any(|item| item.desktop_id == desktop_id) {
-                    pins.push(DockItem {
-                        desktop_id: desktop_id.to_owned(),
-                        label: label.to_owned(),
-                        pinned: true,
-                        running: false,
-                    });
+    let mut apps = AppCatalog::load()
+        .map(|catalog| catalog.entries())
+        .unwrap_or_default();
+    apps.sort_by(|left, right| {
+        left.name
+            .to_lowercase()
+            .cmp(&right.name.to_lowercase())
+            .then_with(|| left.desktop_id.cmp(&right.desktop_id))
+    });
+    if apps.is_empty() {
+        let unavailable = Label::new(Some("No application entries are available yet."));
+        unavailable.add_css_class("dim-label");
+        unavailable.set_halign(gtk::Align::Start);
+        page.append(&unavailable);
+    } else {
+        for app in apps {
+            let desktop_id = app.desktop_id;
+            let label = app.name;
+            let toggle = CheckButton::with_label(&label);
+            toggle.set_active(
+                dock_pins
+                    .borrow()
+                    .iter()
+                    .any(|item| item.desktop_id == desktop_id),
+            );
+            let pins_for_toggle = Rc::clone(&dock_pins);
+            let desktop_id_for_toggle = desktop_id.clone();
+            let label_for_toggle = label.clone();
+            toggle.connect_toggled(move |button| {
+                let mut pins = pins_for_toggle.borrow_mut();
+                if button.is_active() {
+                    if !pins
+                        .iter()
+                        .any(|item| item.desktop_id == desktop_id_for_toggle)
+                    {
+                        pins.push(DockItem {
+                            desktop_id: desktop_id_for_toggle.clone(),
+                            label: label_for_toggle.clone(),
+                            pinned: true,
+                            running: false,
+                        });
+                    }
+                } else {
+                    pins.retain(|item| item.desktop_id != desktop_id_for_toggle);
                 }
-            } else {
-                pins.retain(|item| item.desktop_id != desktop_id);
-            }
-            save_dock_pins(&pins);
-        });
-        page.append(&toggle);
+                save_dock_pins(&pins);
+            });
+            page.append(&toggle);
+        }
     }
 
-    let note = Label::new(Some(
-        "Preferences are saved per user in ~/.config/veyra/settings.toml. Applying them to the compositor and dock is a separate integration step and is not active yet.",
-    ));
-    note.set_wrap(true);
-    note.set_halign(gtk::Align::Start);
-    note.add_css_class("dim-label");
-    page.append(&note);
-
-    let restore = Button::with_label("Restore performance defaults");
-    let app = application.clone();
-    let window_for_restore = window.clone();
-    let settings_for_restore = Rc::clone(&settings);
-    restore.connect_clicked(move |_| {
-        *settings_for_restore.borrow_mut() = MotionSettings::default();
-        save_settings(&settings_for_restore.borrow());
-        window_for_restore.close();
-        build_window(&app);
-    });
-    page.append(&restore);
-
-    let settings_for_profile = Rc::clone(&settings);
-    let window_for_profile = window.clone();
-    let app_for_profile = application.clone();
-    profile.connect_changed(move |combo| {
-        let Some(id) = combo.active_id() else {
-            return;
-        };
-        let selected = match id.as_str() {
-            "balanced" => MotionProfile::Balanced,
-            "expressive" => MotionProfile::Expressive,
-            "custom" => MotionProfile::Custom,
-            _ => MotionProfile::Subtle,
-        };
-        if selected == MotionProfile::Custom {
-            settings_for_profile.borrow_mut().mark_custom();
-        } else {
-            let reduce_motion = settings_for_profile.borrow().reduce_motion;
-            let mut next = MotionSettings::for_profile(selected);
-            next.reduce_motion = reduce_motion;
-            *settings_for_profile.borrow_mut() = next;
-        }
-        save_settings(&settings_for_profile.borrow());
-        window_for_profile.close();
-        build_window(&app_for_profile);
-    });
-
-    let settings_for_reduce = Rc::clone(&settings);
-    reduce.connect_toggled(move |button| {
-        settings_for_reduce.borrow_mut().reduce_motion = button.is_active();
-        save_settings(&settings_for_reduce.borrow());
-    });
+    let path_note = Label::new(Some(&format!(
+        "Preferences: {}  ·  Dock favourites: {}",
+        veyra_appearance::settings_path().display(),
+        dock_path().display()
+    )));
+    path_note.set_wrap(true);
+    path_note.set_selectable(true);
+    path_note.set_halign(gtk::Align::Start);
+    path_note.add_css_class("dim-label");
+    page.append(&path_note);
 
     let scroll = ScrolledWindow::builder()
         .child(&page)
@@ -333,57 +287,129 @@ fn build_window(application: &Application) {
     window.present();
 }
 
-fn profile_id(profile: MotionProfile) -> &'static str {
-    match profile {
-        MotionProfile::Subtle => "subtle",
-        MotionProfile::Balanced => "balanced",
-        MotionProfile::Expressive => "expressive",
-        MotionProfile::Custom => "custom",
-    }
+fn append_section_heading(page: &GtkBox, title: &str) {
+    let separator = gtk::Separator::new(Orientation::Horizontal);
+    page.append(&separator);
+    let heading = Label::new(Some(title));
+    heading.add_css_class("title-2");
+    heading.set_halign(gtk::Align::Start);
+    page.append(&heading);
 }
 
-fn level(enabled: bool) -> EffectLevel {
-    if enabled {
-        EffectLevel::Subtle
-    } else {
-        EffectLevel::Off
+fn combo_row(page: &GtkBox, label: &str, values: &[(&str, &str)], active_id: &str) -> ComboBoxText {
+    let row = GtkBox::new(Orientation::Horizontal, 16);
+    let heading = Label::new(Some(label));
+    heading.set_halign(gtk::Align::Start);
+    heading.set_hexpand(true);
+    let combo = ComboBoxText::new();
+    heading.set_mnemonic_widget(Some(&combo));
+    combo.set_tooltip_text(Some(label));
+    for (id, display) in values {
+        combo.append(Some(id), display);
     }
+    combo.set_active_id(Some(active_id));
+    combo.set_hexpand(false);
+    row.append(&heading);
+    row.append(&combo);
+    page.append(&row);
+    combo
 }
 
-fn add_effect(
+fn add_setting_toggle(
     page: &GtkBox,
-    settings: &Rc<RefCell<MotionSettings>>,
     title: &str,
     description: &str,
-    is_enabled: impl Fn(&MotionSettings) -> bool,
-    update: impl Fn(&mut MotionSettings, bool) + 'static,
+    initial_value: bool,
+    settings: &Rc<RefCell<DesktopSettings>>,
+    update: impl Fn(&mut DesktopSettings, bool) + 'static,
 ) {
-    let row = GtkBox::new(Orientation::Horizontal, 12);
-    let text_column = GtkBox::new(Orientation::Vertical, 4);
-    let heading = Label::new(Some(title));
-    heading.set_halign(gtk::Align::Start);
-    heading.add_css_class("heading");
+    let row = GtkBox::new(Orientation::Vertical, 4);
+    let toggle = CheckButton::with_label(title);
+    toggle.set_halign(gtk::Align::Start);
+    toggle.set_tooltip_text(Some(description));
+    toggle.set_active(initial_value);
+
     let detail = Label::new(Some(description));
     detail.set_wrap(true);
     detail.set_halign(gtk::Align::Start);
+    detail.set_margin_start(28);
     detail.add_css_class("dim-label");
-    text_column.append(&heading);
-    text_column.append(&detail);
-    text_column.set_hexpand(true);
-
-    let toggle = CheckButton::new();
-    toggle.set_valign(gtk::Align::Center);
-    toggle.set_active(is_enabled(&settings.borrow()));
     let settings_for_toggle = Rc::clone(settings);
     toggle.connect_toggled(move |button| {
-        let mut current = settings_for_toggle.borrow_mut();
-        update(&mut current, button.is_active());
-        current.mark_custom();
-        save_settings(&current);
+        let mut settings = settings_for_toggle.borrow_mut();
+        update(&mut settings, button.is_active());
+        persist(&settings);
     });
 
-    row.append(&text_column);
     row.append(&toggle);
+    row.append(&detail);
     page.append(&row);
-    page.append(&gtk::Separator::new(Orientation::Horizontal));
+}
+
+fn theme_id(value: ThemeMode) -> &'static str {
+    match value {
+        ThemeMode::System => "system",
+        ThemeMode::Light => "light",
+        ThemeMode::Dark => "dark",
+    }
+}
+
+fn parse_theme(value: &str) -> Option<ThemeMode> {
+    match value {
+        "system" => Some(ThemeMode::System),
+        "light" => Some(ThemeMode::Light),
+        "dark" => Some(ThemeMode::Dark),
+        _ => None,
+    }
+}
+
+fn accent_id(value: AccentColor) -> &'static str {
+    match value {
+        AccentColor::VeyraBlue => "veyra_blue",
+        AccentColor::Teal => "teal",
+        AccentColor::Violet => "violet",
+        AccentColor::Amber => "amber",
+    }
+}
+
+fn parse_accent(value: &str) -> Option<AccentColor> {
+    match value {
+        "veyra_blue" => Some(AccentColor::VeyraBlue),
+        "teal" => Some(AccentColor::Teal),
+        "violet" => Some(AccentColor::Violet),
+        "amber" => Some(AccentColor::Amber),
+        _ => None,
+    }
+}
+
+fn clock_id(value: ClockFormat) -> &'static str {
+    match value {
+        ClockFormat::Local => "local",
+        ClockFormat::TwentyFourHour => "twenty_four_hour",
+        ClockFormat::TwelveHour => "twelve_hour",
+    }
+}
+
+fn parse_clock(value: &str) -> Option<ClockFormat> {
+    match value {
+        "local" => Some(ClockFormat::Local),
+        "twenty_four_hour" => Some(ClockFormat::TwentyFourHour),
+        "twelve_hour" => Some(ClockFormat::TwelveHour),
+        _ => None,
+    }
+}
+
+fn density_id(value: DockDensity) -> &'static str {
+    match value {
+        DockDensity::Compact => "compact",
+        DockDensity::Comfortable => "comfortable",
+    }
+}
+
+fn parse_density(value: &str) -> Option<DockDensity> {
+    match value {
+        "compact" => Some(DockDensity::Compact),
+        "comfortable" => Some(DockDensity::Comfortable),
+        _ => None,
+    }
 }

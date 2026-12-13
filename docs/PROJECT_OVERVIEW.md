@@ -39,7 +39,7 @@ This approach avoids maintaining a custom kernel, package manager or init system
 
 | Area | Initial choice | Responsibility |
 |---|---|---|
-| Base distribution | Debian stable | Packages, libraries and system foundation |
+| Base distribution | Debian 13 (Trixie) | Packages, libraries and system foundation |
 | Architecture | amd64 (x86_64) | Initial supported build target |
 | Kernel | Debian Linux kernel | Hardware, processes, memory and filesystems |
 | Init and services | systemd | Boot and service management |
@@ -99,7 +99,7 @@ The source is maintained in the [Veyra OS GitHub repository](https://github.com/
 - `scripts/` contains validation and image-build helpers.
 - `.github/workflows/` runs automated checks and cloud builds.
 
-The normal development checks include Rust formatting, Clippy, tests, workspace compilation, shell-script syntax checks, configuration validation and Debian package construction. The ISO workflow builds the Debian package, validates its declared runtime dependencies against Debian stable, then invokes live-build and publishes the ISO with checksum and build metadata if all stages succeed.
+The normal development checks include Rust formatting, Clippy, tests, workspace compilation, shell-script syntax checks, configuration validation and Debian package construction. The ISO workflow builds the Debian package, validates its declared runtime dependencies against Debian 13 Trixie, then invokes live-build and publishes the ISO with checksum and build metadata if all stages succeed.
 
 A successful package build does not prove that the complete desktop boots. A successful ISO build must still be followed by a virtual-machine boot test, then separate hardware testing.
 

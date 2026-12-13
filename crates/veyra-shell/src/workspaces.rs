@@ -71,17 +71,17 @@ impl Dispatch<ExtWorkspaceManagerV1, ()> for WorkspaceMonitor {
     ) {
         match event {
             ext_workspace_manager_v1::Event::Workspace { workspace } => {
-                state.workspaces.insert(
+                drop(state.workspaces.insert(
                     workspace.id(),
                     WorkspaceData {
                         _proxy: workspace,
                         name: String::new(),
                         active: false,
                     },
-                );
+                ));
             }
             ext_workspace_manager_v1::Event::WorkspaceGroup { workspace_group } => {
-                state.groups.insert(workspace_group.id(), workspace_group);
+                drop(state.groups.insert(workspace_group.id(), workspace_group));
             }
             ext_workspace_manager_v1::Event::Done => state.publish(),
             ext_workspace_manager_v1::Event::Finished => {}
@@ -116,7 +116,7 @@ impl Dispatch<ExtWorkspaceHandleV1, ()> for WorkspaceMonitor {
             }
             ext_workspace_handle_v1::Event::Removed => {
                 proxy.destroy();
-                state.workspaces.remove(&id);
+                drop(state.workspaces.remove(&id));
                 state.publish();
             }
             _ => {}
@@ -135,7 +135,7 @@ impl Dispatch<ExtWorkspaceGroupHandleV1, ()> for WorkspaceMonitor {
     ) {
         if let ext_workspace_group_handle_v1::Event::Removed = event {
             proxy.destroy();
-            state.groups.remove(&proxy.id());
+            drop(state.groups.remove(&proxy.id()));
         }
     }
 }
@@ -178,6 +178,7 @@ pub fn spawn_workspace_monitor(
 
 struct WorkspaceActivator {
     workspaces: HashMap<ObjectId, (ExtWorkspaceHandleV1, String)>,
+    groups: HashMap<ObjectId, ExtWorkspaceGroupHandleV1>,
 }
 
 impl Dispatch<wl_registry::WlRegistry, GlobalListContents> for WorkspaceActivator {
@@ -201,10 +202,34 @@ impl Dispatch<ExtWorkspaceManagerV1, ()> for WorkspaceActivator {
         _conn: &Connection,
         _qh: &QueueHandle<Self>,
     ) {
-        if let ext_workspace_manager_v1::Event::Workspace { workspace } = event {
-            state
-                .workspaces
-                .insert(workspace.id(), (workspace, String::new()));
+        match event {
+            ext_workspace_manager_v1::Event::Workspace { workspace } => {
+                drop(
+                    state
+                        .workspaces
+                        .insert(workspace.id(), (workspace, String::new())),
+                );
+            }
+            ext_workspace_manager_v1::Event::WorkspaceGroup { workspace_group } => {
+                drop(state.groups.insert(workspace_group.id(), workspace_group));
+            }
+            _ => {}
+        }
+    }
+}
+
+impl Dispatch<ExtWorkspaceGroupHandleV1, ()> for WorkspaceActivator {
+    fn event(
+        state: &mut Self,
+        proxy: &ExtWorkspaceGroupHandleV1,
+        event: ext_workspace_group_handle_v1::Event,
+        _data: &(),
+        _conn: &Connection,
+        _qh: &QueueHandle<Self>,
+    ) {
+        if let ext_workspace_group_handle_v1::Event::Removed = event {
+            proxy.destroy();
+            drop(state.groups.remove(&proxy.id()));
         }
     }
 }
@@ -226,7 +251,7 @@ impl Dispatch<ExtWorkspaceHandleV1, ()> for WorkspaceActivator {
             }
             ext_workspace_handle_v1::Event::Removed => {
                 proxy.destroy();
-                state.workspaces.remove(&proxy.id());
+                drop(state.workspaces.remove(&proxy.id()));
             }
             _ => {}
         }
@@ -251,6 +276,7 @@ pub fn activate_workspace(name: &str) -> bool {
 
     let mut state = WorkspaceActivator {
         workspaces: HashMap::new(),
+        groups: HashMap::new(),
     };
     if queue.roundtrip(&mut state).is_err() {
         return false;

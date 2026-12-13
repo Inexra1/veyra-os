@@ -50,7 +50,7 @@ impl Dispatch<ZwlrForeignToplevelManagerV1, ()> for ActivationState {
         _qh: &QueueHandle<Self>,
     ) {
         if let zwlr_foreign_toplevel_manager_v1::Event::Toplevel { toplevel } = event {
-            state.handles.insert(toplevel.id(), toplevel);
+            drop(state.handles.insert(toplevel.id(), toplevel));
         }
     }
 }
@@ -67,11 +67,11 @@ impl Dispatch<ZwlrForeignToplevelHandleV1, ()> for ActivationState {
         let id = proxy.id();
         match event {
             zwlr_foreign_toplevel_handle_v1::Event::AppId { app_id } => {
-                state.app_ids.insert(id, app_id);
+                drop(state.app_ids.insert(id, app_id));
             }
             zwlr_foreign_toplevel_handle_v1::Event::Closed => {
-                state.app_ids.remove(&id);
-                state.handles.remove(&id);
+                drop(state.app_ids.remove(&id));
+                drop(state.handles.remove(&id));
                 proxy.destroy();
             }
             _ => {}

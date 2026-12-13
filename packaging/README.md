@@ -17,7 +17,7 @@ It stages binaries, desktop entries, the Veyra session wrapper, labwc configurat
 ## Important boundaries
 
 - The package is an application-layer prototype, not a complete OS installer.
-- Runtime dependency names and package availability must be checked against the selected Debian stable release before publishing.
+- Runtime dependency names and package availability must be checked against Debian 13 (Trixie) before publishing.
 - greetd examples are shipped as reference templates only; the package does not overwrite `/etc/greetd/config.toml`.
 - labwc configuration is installed under `/etc/xdg/labwc` as system defaults. User configuration may override it.
 - No post-install or pre-removal script changes login, power, or user settings.
