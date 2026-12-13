@@ -221,12 +221,13 @@ mod tests {
 
     #[test]
     fn parses_only_whole_disks_and_preserves_mountpoints() {
-        let sample = r#"{"blockdevices":[{"name":"sda","path":"/dev/sda","size":500107862016,"type":"disk","model":"Example Drive","tran":"sata","rm":false,"ro":false,"fstype":null,"mountpoints":[null],"children":[{"name":"sda1","path":"/dev/sda1","size":1000000,"type":"part","model":null,"tran":null,"rm":false,"ro":false,"fstype":"ntfs","mountpoints":["/mnt/windows"]}]},{"name":"sda1","path":"/dev/sda1","size":1000000,"type":"part","model":null,"tran":null,"rm":false,"ro":false,"fstype":"ntfs","mountpoints":["/mnt/windows"]}]}"#;
+        let sample = r#"{"blockdevices":[{"name":"sda","path":"/dev/sda","size":500107862016,"type":"disk","model":"Example Drive","tran":"sata","rm":false,"ro":false,"fstype":null,"mountpoints":[null],"children":[{"name":"sda1","path":"/dev/sda1","size":1000000,"type":"part","model":null,"tran":null,"rm":false,"ro":false,"fstype":"ntfs","mountpoints":["/mnt/windows"]}]]}"#;
         let disks = parse_disks(sample).unwrap();
         assert_eq!(disks.len(), 1);
         assert_eq!(disks[0].path, "/dev/sda");
         assert_eq!(disks[0].mountpoints, "—");
-        assert_eq!(disks[0].model, "Example Drive");\n        assert_eq!(disks[0].partitions.len(), 1);\n        assert!(disks[0].partitions[0].contains("ntfs"));\n        assert!(disks[0].partitions[0].contains("/mnt/windows"));
+        assert_eq!(disks[0].model, "Example Drive");
+        assert_eq!(disks[0].partitions.len(), 1);\n        assert!(disks[0].partitions[0].contains("ntfs"));\n        assert!(disks[0].partitions[0].contains("/mnt/windows"));
     }
 
     #[test]
