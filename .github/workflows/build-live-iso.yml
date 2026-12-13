@@ -172,6 +172,8 @@ jobs:
               (runner_temp / "qemu-session.log", 100),
               (qemu_dir / "VEYRA-QEMU-stderr.log", 40),
               (qemu_dir / "VEYRA-QEMU-screendump.log", 20),
+              (qemu_dir / "VEYRA-QEMU-host-metrics.txt", 20),
+              (qemu_dir / "VEYRA-QEMU-host-system-metrics.txt", 20),
               (runner_temp / "iso-verification.log", 40),
               (runner_temp / "live-build.log", 40),
           ]

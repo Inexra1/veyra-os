@@ -61,7 +61,7 @@ initrd=$1
 # disposable 32 GiB disk and read-only live ISO each capped at 50,000,000 B/s.
 # TCG does not enforce a 1.9 GHz ceiling or emulate physical RAM properties.
 echo "QEMU profile: RAM=4096MiB sockets=1 cores=2 threads=2 disk=32GiB per-drive-I/O-cap=50000000B/s accel=tcg"
-echo "QEMU CPU frequency ceiling=not enforced; physical DDR3L frequency/voltage/timings=not emulated."
+echo "QEMU requested maximum clock=1.9GHz (TCG does not enforce a CPU frequency ceiling); physical DDR3L frequency/voltage/timings=not emulated."
 disk_image="$work/veyra-test-disk.qcow2"
 qemu-img create -q -f qcow2 "$disk_image" 32G
 serial_log="$work/serial.log"
@@ -71,7 +71,7 @@ screenshot="$artifact_dir/VEYRA-QEMU-GUI.ppm"
 qemu_start_epoch=$(date +%s)
 qemu-system-x86_64 \
     -machine q35,accel=tcg \
-    -cpu max \
+    -cpu max,+topoext \
     -m 4096 \
     -smp 4,sockets=1,cores=2,threads=2 \
     -drive "file=$disk_image,if=virtio,format=qcow2,cache=none,bps=50000000" \
@@ -327,8 +327,37 @@ nonblack = sum(
     1 for offset in range(0, len(pixels), 3)
     if pixels[offset:offset + 3] != b"\0\0\0"
 )
+mean_luma = sum(
+    0.2126 * pixels[offset] + 0.7152 * pixels[offset + 1] + 0.0722 * pixels[offset + 2]
+    for offset in range(0, len(pixels), 3)
+) / (width * height)
+nonblack_percent = nonblack * 100.0 / (width * height)
+print(
+    f"Framebuffer evidence: {width}x{height}, {len(sampled_colors)} sampled colors, "
+    f"nonblack_pixels={nonblack} ({nonblack_percent:.2f}%), mean_luma={mean_luma:.2f}"
+)
+
+# A compact luminance raster helps distinguish a truly blank display from a
+# parser/threshold problem when the binary screenshot itself is not accessible.
+levels = " .:-=+*#%@"
+raster_width = 64
+raster_height = 24
+for row in range(raster_height):
+    y = min(height - 1, int((row + 0.5) * height / raster_height))
+    chars = []
+    for column in range(raster_width):
+        x = min(width - 1, int((column + 0.5) * width / raster_width))
+        offset = (y * width + x) * 3
+        luma = 0.2126 * pixels[offset] + 0.7152 * pixels[offset + 1] + 0.0722 * pixels[offset + 2]
+        chars.append(levels[min(len(levels) - 1, int(luma * (len(levels) - 1) / 255))])
+    print("FRAMEBUFFER_ASCII=" + "".join(chars))
+
 if len(sampled_colors) < 8 or nonblack < (width * height) // 100:
-    raise SystemExit("QEMU framebuffer is blank or has insufficient rendered content")
+    raise SystemExit(
+        "QEMU framebuffer is blank or has insufficient rendered content: "
+        f"sampled_colors={len(sampled_colors)} nonblack_percent={nonblack_percent:.2f} "
+        f"mean_luma={mean_luma:.2f}"
+    )
 
 print(f"Captured Veyra QEMU framebuffer: {width}x{height}, {len(sampled_colors)} sampled colors")
 PY
@@ -340,4 +369,4 @@ fi
 save_diagnostics
 cat "$artifact_dir/VEYRA-QEMU-host-metrics.txt"
 echo "QEMU graphical-session smoke test passed with a connected display, Wayland socket, greetd, labwc, panel, dock, notifications, and rendered framebuffer."
-grep -E 'VEYRA_GRAPHICAL_SESSION_RESULT=|VEYRA_GRAPHICAL_CHECK_|Guest_RAM_|Guest_CPU_|QEMU_CPU_frequency|Physical_RAM_|Top_processes|^ *[0-9]+ ' "$artifact_dir/VEYRA-QEMU-serial.log" | tail -50
+grep -E 'VEYRA_GRAPHICAL_SESSION_RESULT=|VEYRA_GRAPHICAL_CHECK_|Guest_RAM_|Guest_CPU_|Guest_process_|QEMU_requested_max_clock|Physical_RAM_|Top_processes|^ *[0-9]+ ' "$artifact_dir/VEYRA-QEMU-serial.log" | tail -60

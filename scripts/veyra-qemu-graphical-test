@@ -169,6 +169,32 @@ awk -v t1="$total1" -v i1="$idle1" -v t2="$total2" -v i2="$idle2" 'BEGIN {
 }'
 printf '%s\n' 'Top_processes_by_RAM_RSS:'
 ps -eo pid,user,comm,%cpu,rss --sort=-rss | head -n 10
-printf '%s\n' 'QEMU_CPU_frequency_limit=not_enforced_by_TCG'
+process_sample=/run/veyra-graphical-process-sample
+: > "$process_sample"
+for process_name in labwc veyra-panel veyra-dock mako; do
+    process_pid=$(pgrep -u "$user_uid" -x "$process_name" 2>/dev/null | head -n 1 || true)
+    if [ -n "$process_pid" ] && [ -r "/proc/$process_pid/stat" ]; then
+        process_rss=$(ps -p "$process_pid" -o rss= | tr -d ' ')
+        process_ticks=$(awk '{ print $14 + $15 }' "/proc/$process_pid/stat")
+        printf '%s %s %s %s\n' "$process_name" "$process_pid" "$process_rss" "$process_ticks" >> "$process_sample"
+    else
+        printf 'Guest_process_%s=status_not_running\n' "$process_name"
+    fi
+done
+clock_ticks=$(getconf CLK_TCK)
+sleep 5
+while read -r process_name process_pid process_rss process_ticks_before; do
+    [ -n "$process_pid" ] || continue
+    if [ -r "/proc/$process_pid/stat" ]; then
+        process_ticks_after=$(awk '{ print $14 + $15 }' "/proc/$process_pid/stat")
+        process_cpu=$(awk -v before="$process_ticks_before" -v after="$process_ticks_after" -v hz="$clock_ticks" \
+            'BEGIN { printf "%.2f", (after-before)*100/(hz*5) }')
+        printf 'Guest_process_%s_PID=%s_RSS_instant_kB=%s_CPU_avg_5s_percent_of_one_vCPU=%s\n' \
+            "$process_name" "$process_pid" "$process_rss" "$process_cpu"
+    else
+        printf 'Guest_process_%s_PID=%s_exited_during_sample\n' "$process_name" "$process_pid"
+    fi
+done < "$process_sample"
+printf 'QEMU_requested_max_clock=1.9GHz_not_enforced_by_TCG\n'
 printf '%s\n' 'Physical_RAM_frequency_voltage_and_timings=not_emulated'
 printf '%s\n' 'VEYRA_GRAPHICAL_SESSION_REPORT_END'
