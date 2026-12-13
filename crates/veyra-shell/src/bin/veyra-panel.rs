@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use std::sync::mpsc;
 use std::time::Duration;
 use veyra_appearance::{
-    load_settings, spawn_status_monitor, watch_settings, ClockFormat, DesktopSettings,
+    load_settings, spawn_status_monitor, watch_settings, DesktopSettings,
 };
 use veyra_launcher_core::{application_name_for_id, AppCatalog};
 use veyra_shell::{
@@ -34,9 +34,7 @@ fn build_panel(application: &Application, first_activation: bool) {
     bar.add_css_class("veyra-surface");
 
     let brand = MenuButton::new();
-    let brand_label = Label::new(Some("◇  Veyra"));
-    brand_label.add_css_class("veyra-mark");
-    brand.set_child(Some(&brand_label));
+    brand.set_label("◇  Veyra");
     brand.set_tooltip_text(Some("Veyra menu. Keyboard: Tab to focus, Enter to open."));
     let menu = Popover::new();
     let menu_items = GtkBox::new(Orientation::Vertical, 4);
@@ -68,8 +66,7 @@ fn build_panel(application: &Application, first_activation: bool) {
     bar.append(&active_app);
 
     let workspace_button = MenuButton::new();
-    let workspace_label = Label::new(Some("Workspaces"));
-    workspace_button.set_child(Some(&workspace_label));
+    workspace_button.set_label("Workspaces");
     workspace_button.add_css_class("veyra-button");
     workspace_button.set_tooltip_text(Some("Choose a workspace"));
     let workspace_popover = Popover::new();
@@ -102,11 +99,9 @@ fn build_panel(application: &Application, first_activation: bool) {
     bar.append(&left_spacer);
 
     let settings = load_settings();
-    let clock_label = Label::new(None);
-    clock_label.add_css_class("veyra-muted");
-    update_clock(&clock_label, settings.clock_format);
     let clock = MenuButton::new();
-    clock.set_child(Some(&clock_label));
+    clock.add_css_class("veyra-muted");
+    update_clock(&clock, settings.clock_format);
     clock.add_css_class("veyra-button");
     clock.set_tooltip_text(Some("Open the calendar"));
     let calendar = gtk::Calendar::new();
@@ -120,8 +115,7 @@ fn build_panel(application: &Application, first_activation: bool) {
     bar.append(&right_spacer);
 
     let notifications = MenuButton::new();
-    let notifications_label = Label::new(Some("Notifications"));
-    notifications.set_child(Some(&notifications_label));
+    notifications.set_label("Notifications");
     notifications.add_css_class("veyra-button");
     notifications.set_tooltip_text(Some("Notification controls"));
     let notifications_popover = Popover::new();
@@ -190,7 +184,7 @@ fn build_panel(application: &Application, first_activation: bool) {
 
     let (workspace_sender, workspace_receiver) = mpsc::channel();
     let _workspace_monitor = spawn_workspace_monitor(workspace_sender);
-    let workspace_label_for_updates = workspace_label.clone();
+    let workspace_button_for_updates = workspace_button.clone();
     gtk::glib::timeout_add_local(Duration::from_millis(500), move || {
         let mut latest: Option<Vec<WorkspaceSnapshot>> = None;
         while let Ok(snapshot) = workspace_receiver.try_recv() {
@@ -210,7 +204,7 @@ fn build_panel(application: &Application, first_activation: bool) {
                 }
             }
             let active = workspaces.iter().find(|item| item.active);
-            workspace_label_for_updates.set_text(
+            workspace_button_for_updates.set_label(
                 active
                     .map(|item| item.name.as_str())
                     .unwrap_or("Workspace —"),
@@ -267,7 +261,7 @@ fn build_panel(application: &Application, first_activation: bool) {
         gtk::glib::ControlFlow::Continue
     });
 
-    let clock_for_tick = clock_label.clone();
+    let clock_for_tick = clock.clone();
     let clock_format = Cell::new(settings.clock_format);
     gtk::glib::timeout_add_seconds_local(30, move || {
         update_clock(&clock_for_tick, clock_format.get());
@@ -275,7 +269,7 @@ fn build_panel(application: &Application, first_activation: bool) {
     });
 
     if first_activation {
-        let clock_for_settings = clock_label.clone();
+        let clock_for_settings = clock.clone();
         let clock_format_for_settings = clock_format.clone();
         let resources_for_settings = resources.clone();
         watch_settings(application, move |settings: DesktopSettings| {
