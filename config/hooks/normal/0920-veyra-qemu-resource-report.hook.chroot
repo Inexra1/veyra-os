@@ -1,0 +1,49 @@
+#!/bin/sh
+set -eu
+
+install -d /usr/local/sbin /etc/systemd/system
+cat > /usr/local/sbin/veyra-qemu-resource-report <<'EOF'
+#!/bin/sh
+set -eu
+exec > /dev/ttyS0 2>&1
+echo "VEYRA_GUEST_RESOURCE_REPORT_BEGIN"
+awk '/MemTotal:/ {total=$2} /MemAvailable:/ {available=$2} END {
+  used=total-available
+  printf "Guest_RAM_total_kB=%d\nGuest_RAM_available_kB=%d\nGuest_RAM_used_kB=%d\nGuest_RAM_used_percent=%.1f\n", total, available, used, (total ? used*100/total : 0)
+}' /proc/meminfo
+read_cpu() {
+  awk '/^cpu / {idle=$5+$6; total=0; for(i=2;i<=NF;i++) total+=$i; print total, idle}' /proc/stat
+}
+set -- $(read_cpu)
+total1=$1
+idle1=$2
+sleep 5
+set -- $(read_cpu)
+total2=$1
+idle2=$2
+awk -v t1="$total1" -v i1="$idle1" -v t2="$total2" -v i2="$idle2" 'BEGIN {
+  dt=t2-t1; di=i2-i1; busy=(dt>0 ? (dt-di)*100/dt : 0)
+  printf "Guest_CPU_busy_percent_over_5s=%.1f\n", busy
+}'
+echo "Top_processes_by_RAM_RSS:"
+ps -eo pid,comm,%cpu,rss --sort=-rss | head -n 8
+echo "VEYRA_GUEST_RESOURCE_REPORT_END"
+EOF
+chmod 0755 /usr/local/sbin/veyra-qemu-resource-report
+
+cat > /etc/systemd/system/veyra-qemu-resource-report.service <<'EOF'
+[Unit]
+Description=Veyra QEMU guest resource report
+After=graphical.target greetd.service
+Wants=graphical.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/veyra-qemu-resource-report
+StandardOutput=null
+StandardError=null
+
+[Install]
+WantedBy=graphical.target
+EOF
+systemctl enable veyra-qemu-resource-report.service

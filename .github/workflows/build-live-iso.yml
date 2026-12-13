@@ -50,7 +50,6 @@ on:
 permissions:
   contents: read
 
-# Keep only the newest image build for a branch; image builds are expensive.
 concurrency:
   group: veyra-live-iso-${{ github.ref }}
   cancel-in-progress: true
@@ -58,8 +57,6 @@ concurrency:
 jobs:
   build-iso:
     name: Build Debian live image (amd64)
-    # The privileged live-build container is restricted to this repository's
-    # own PRs; fork PRs do not execute it.
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
     timeout-minutes: 180
@@ -99,12 +96,11 @@ jobs:
       - name: Validate live-build configuration policy
         run: |
           sh -n scripts/test-live-kernel-boot.sh
+          sh -n config/hooks/normal/0920-veyra-qemu-resource-report.hook.chroot
           sh scripts/check-live-build-config.sh
 
       - name: Validate Debian runtime packages and build live ISO
         run: |
-          # Debian's live-build needs mounts inside its chroot. Run only on
-          # trusted pushes/manual builds, using the target release's tooling.
           docker run --rm --privileged \
             -v "$GITHUB_WORKSPACE:/work" -w /work \
             -e DEBIAN_FRONTEND=noninteractive debian:trixie-slim sh -ec '
@@ -112,7 +108,7 @@ jobs:
               apt-get update --error-on=any
               install -m 0644 config/archives/veyra-init.pref.chroot /etc/apt/preferences.d/veyra-init
               apt-get -s install --no-install-recommends ./target/veyra-desktop_*.deb linux-image-amd64 \
-                $(grep -Ev "^[[:space:]]*(#|$)" config/package-lists/veyra.list.chroot)
+                $(grep -Ev "[[:space:]]*(#|$)" config/package-lists/veyra.list.chroot)
               apt-get install -y live-build debootstrap debian-archive-keyring ca-certificates \
                 gnupg squashfs-tools xorriso isolinux syslinux-common grub-pc-bin \
                 grub-efi-amd64-bin mtools dosfstools
@@ -152,7 +148,7 @@ jobs:
             fi
           done
 
-      - name: Upload ISO artifact
+      - name: Upload ISO and QEMU resource report
         uses: actions/upload-artifact@v4
         with:
           name: veyra-live-amd64
@@ -160,5 +156,6 @@ jobs:
             target/live-build/*.iso
             target/live-build/SHA256SUMS
             target/live-build/BUILD-INFO.txt
+            ${{ runner.temp }}/qemu-boot.log
           if-no-files-found: error
           retention-days: 7
