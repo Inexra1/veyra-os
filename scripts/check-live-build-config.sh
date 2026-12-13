@@ -30,12 +30,17 @@ awk '
     END { exit bad }
 ' "$LIST"
 
-for required in labwc greetd foot pcmanfm mako-notifier libglib2.0-0t64 linux-image-amd64 live-boot live-config live-config-systemd systemd-sysv; do
+for required in labwc greetd foot pcmanfm mako-notifier libglib2.0-0t64 live-boot live-config live-config-systemd systemd-sysv; do
     grep -qx "$required" "$LIST" || {
         echo "Required live package missing: $required" >&2
         exit 1
     }
 done
+
+if grep -qx 'linux-image-amd64' "$LIST"; then
+    echo "Kernel metapackage must be selected by live-build, not duplicated in the general package list." >&2
+    exit 1
+fi
 
 grep -q 'greetd-config.toml.autologin.example' "$ROOT/packaging/build-deb.sh" || {
     echo "Debian package must include the live autologin template." >&2
