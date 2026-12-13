@@ -51,7 +51,7 @@ Version: $VERSION
 Section: x11
 Priority: optional
 Architecture: $ARCH
-Depends: libgtk-4-1, libgtk4-layer-shell0, libglib2.0-0, libwayland-client0, util-linux
+Depends: libgtk-4-1, libgtk4-layer-shell0, libglib2.0-0t64 | libglib2.0-0, libwayland-client0, util-linux
 Maintainer: Veyra OS contributors
 Description: Veyra desktop applications and Wayland shell
  A lightweight Rust and GTK4 desktop shell prototype for Debian.
