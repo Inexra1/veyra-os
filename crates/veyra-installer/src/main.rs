@@ -116,15 +116,33 @@ fn build_window(app: &Application) {
     let list = ListBox::new();
     list.set_selection_mode(gtk::SelectionMode::None);
     match read_disks() {
-        Ok(disks) if disks.is_empty() => append_row(&list, "No physical disks were reported by lsblk."),
-        Ok(disks) => for disk in disks {
-            let removable = if disk.removable { " · removable" } else { "" };
-            let read_only = if disk.read_only { " · read-only" } else { "" };
-            let detail = format!("{}  ·  {}{}{}", disk.path, disk.size, removable, read_only);
-            let model = if disk.model == "—" { String::new() } else { format!(" · {}", disk.model) };
-            let transport = if disk.transport == "—" { String::new() } else { format!(" · {}", disk.transport) };
-            append_row(&list, &format!("{}{}{}\n{}\nMounted: {} · Filesystem: {}", disk.name, model, transport, detail, disk.mountpoints, disk.filesystem));
-        },
+        Ok(disks) if disks.is_empty() => {
+            append_row(&list, "No physical disks were reported by lsblk.")
+        }
+        Ok(disks) => {
+            for disk in disks {
+                let removable = if disk.removable { " · removable" } else { "" };
+                let read_only = if disk.read_only { " · read-only" } else { "" };
+                let detail = format!("{}  ·  {}{}{}", disk.path, disk.size, removable, read_only);
+                let model = if disk.model == "—" {
+                    String::new()
+                } else {
+                    format!(" · {}", disk.model)
+                };
+                let transport = if disk.transport == "—" {
+                    String::new()
+                } else {
+                    format!(" · {}", disk.transport)
+                };
+                append_row(
+                    &list,
+                    &format!(
+                        "{}{}{}\n{}\nMounted: {} · Filesystem: {}",
+                        disk.name, model, transport, detail, disk.mountpoints, disk.filesystem
+                    ),
+                );
+            }
+        }
         Err(error) => append_row(&list, &format!("Storage scan unavailable: {error}")),
     }
     let scroll = ScrolledWindow::builder().vexpand(true).child(&list).build();
