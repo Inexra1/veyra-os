@@ -45,7 +45,12 @@ chmod 0755 "$BUILD_DIR/config/hooks/normal/0900-veyra-greetd.hook.chroot"
 
 cd "$BUILD_DIR"
 lb config \
+    --ignore-system-defaults \
+    --mode debian \
     --distribution stable \
+    --mirror-bootstrap https://deb.debian.org/debian/ \
+    --mirror-chroot https://deb.debian.org/debian/ \
+    --mirror-binary https://deb.debian.org/debian/ \
     --architectures amd64 \
     --binary-images iso-hybrid \
     --debian-installer disabled \
