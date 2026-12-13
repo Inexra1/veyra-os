@@ -4,12 +4,12 @@ This roadmap describes intended work, not completed features. Items are complete
 
 ## Verified baseline (active development branch)
 
-- Baseline commit: `0ad6f086915e2d5b68c876b8932bdf248d10ef3a` (`arena/01dac408-veyra-os`).
-- Rust/package and optional-application CI passed: [run 49140320278](https://github.com/Inexra1/veyra-os/actions/runs/49140320278).
-- Live ISO build, structural verification and graphical direct-kernel QEMU test passed: [run 49140320147](https://github.com/Inexra1/veyra-os/actions/runs/49140320147).
-- ISO: `live-image-amd64.hybrid.iso`, 676,331,520 bytes; SHA-256 `4ee71884ac7245708d25a7a6668a30d3ed426e690584c81c604214dcfe0c20c`.
-- QEMU verified the live user, greetd, labwc, Wayland/DRM session identity, Veyra panel and dock, Mako, nonblank 1280×800 framebuffer, two-minute idle stability and no desktop-related segfaults. The kernel/initramfs was booted directly, so firmware-driven BIOS/UEFI bootloader startup is not verified.
-- Guest baseline after idle: 4,015,392 kB total and 3,581,872 kB available (433,520 kB used, about 423 MiB); CPU busy 2.3% over 5 seconds. Host QEMU peak RSS was 2,391,068 kB and peak CPU 367.6% of one logical CPU. Startup readiness was about 100 seconds. These are CI/QEMU values, not physical hardware measurements. The TCG profile cannot enforce a requested CPU frequency or emulate physical DDR3L timings.
+- Latest verified commit: `e3e0fdd` on `arena/01dac408-veyra-os`.
+- Rust/package tests, Clippy, formatting and optional-application integration passed: [run 49163314494](https://github.com/Inexra1/veyra-os/actions/runs/49163314494).
+- Live ISO build, structural verification and graphical direct-kernel QEMU test passed: [run 49163314490](https://github.com/Inexra1/veyra-os/actions/runs/49163314490).
+- ISO: `live-image-amd64.hybrid.iso`, 676,331,520 bytes; SHA-256 `e373fc07f5d7a7caa6b8c3e8743c4dbee37bf353e8e2bd1c098565474593c1c3`.
+- QEMU verified the live user, greetd, labwc, Wayland/DRM session identity, Veyra panel and dock, Mako, nonblank 1280×800 framebuffer (84 sampled colors), two-minute idle stability and no desktop-related segfaults. The kernel/initramfs was booted directly, so firmware-driven BIOS/UEFI bootloader startup is not verified.
+- Guest baseline after idle: 4,015,388 kB total and 3,573,944 kB available (441,444 kB used, about 431 MiB); CPU busy 2.3% over 5 seconds. Host QEMU peak RSS was 2,397,644 kB and peak CPU 394.2% of one logical CPU. Startup readiness was 110 seconds. These are CI/QEMU values, not physical hardware measurements. The TCG profile cannot enforce a requested CPU frequency or emulate physical DDR3L timings.
 
 ## Milestone 0 — Repository foundation
 
@@ -57,7 +57,7 @@ This roadmap describes intended work, not completed features. Items are complete
 - [x] Add read-only `veyra-doctor` checks for session identity, Wayland socket and required components
 - [x] Add and package a compact Veyra Mako notification theme
 - [x] Add a lightweight GTK4 system monitor with CPU sampling, memory and swap usage, load average, uptime, process count and a top-eight resident-memory process view
-- [ ] Add process name/PID search and memory/PID sorting to the system monitor (implementation and unit tests added; pending CI verification)
+- [x] Add process name/PID search and memory/PID sorting to the system monitor (format, Clippy, unit/integration tests, and workspace build passed in Rust CI run 49163314494; visual/interactive acceptance remains pending)
 - [x] Add confirmation-gated suspend, restart and shutdown controls (requires systemd/logind policy permission)
 - [ ] Evaluate GTK4/Relm4 dependency and memory costs on target hardware
 - [ ] Implement and test the Subtle motion defaults and optional visual effects

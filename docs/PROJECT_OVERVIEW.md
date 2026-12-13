@@ -79,7 +79,7 @@ The design is a work in progress. A configured feature should not be described a
 
 ## Performance philosophy
 
-The project is intended to work well on older laptops and desktops. An idle-memory target below 1 GiB remains an aspiration, not a guarantee. The known-good CI/QEMU baseline reported about 423 MiB guest RAM used and 2.3% guest CPU busy after two minutes idle, with desktop readiness around 100 seconds. These are virtualized CI measurements, not physical-hardware results. Future reports should state machine profile, resolution, service set, startup state and sampling window, and distinguish guest used/available memory from host QEMU RSS/CPU.
+The project is intended to work well on older laptops and desktops. An idle-memory target below 1 GiB remains an aspiration, not a guarantee. The current CI/QEMU baseline reported about 431 MiB guest RAM used and 2.3% guest CPU busy after two minutes idle, with desktop readiness around 110 seconds. These are virtualized CI measurements, not physical-hardware results. Future reports should state machine profile, resolution, service set, startup state and sampling window, and distinguish guest used/available memory from host QEMU RSS/CPU.
 
 Veyra will prefer a small number of purposeful background services, low-frequency status polling and established system components over unnecessary custom daemons.
 
