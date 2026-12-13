@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Veyra Applications
+Comment=Search and launch installed applications
+Exec=veyra-launcher
+Icon=applications-system-symbolic
+Terminal=false
+Categories=System;Utility;
+StartupNotify=true
