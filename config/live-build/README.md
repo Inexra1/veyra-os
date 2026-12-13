@@ -37,6 +37,10 @@ with a small fixture image; this tests metadata generation, not the live ISO
 itself. The workflow returns ownership of the root-built image directory to the
 runner before generating checksums and uploading artifacts.
 
+See [LIVE-IMAGE-VALIDATION.md](LIVE-IMAGE-VALIDATION.md) for the VM boot and
+artifact verification checklist. It is a plan; tests remain pending until
+recorded against an actual artifact.
+
 ## Current limits
 
 - amd64 only; other architectures are not configured.
