@@ -51,4 +51,7 @@ util-linux
 live-boot
 live-config
 live-config-systemd
+# live-config's user-setup backend is a Recommends; install explicitly because
+# live-build disables APT recommendations and greetd needs the live account.
+user-setup
 systemd-sysv

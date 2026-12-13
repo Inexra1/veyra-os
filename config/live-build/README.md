@@ -37,7 +37,10 @@ mounts remain before cleaning or rebuilding.
   package archive and security suite together on release upgrades.
 - APT uses `main contrib non-free-firmware`. Firmware is explicitly selected
   rather than auto-discovered. Recommends and retained APT indices are off.
-  The init preference excludes SysV; live-config uses systemd.
+  The init preference excludes SysV; live-config uses systemd. Since
+  `live-config` only recommends `user-setup`, that account-creation backend is
+  listed explicitly: without recommendations it is otherwise absent and the
+  `user` account required by greetd is never created.
 - The package list omits `linux-image-amd64`; live-build's dedicated kernel
   stage selects it and stages the kernel/initramfs for the ISO.
 - The Veyra package is staged in `includes.chroot`, not `packages.chroot`, so

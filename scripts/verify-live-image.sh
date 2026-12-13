@@ -57,6 +57,7 @@ squashfs="$work/live/filesystem.squashfs"
 unsquashfs -s "$squashfs"
 unsquashfs -d "$work/root" "$squashfs" \
     etc/greetd/config.toml \
+    var/lib/dpkg/status \
     usr/bin/veyra-session \
     usr/bin/veyra-panel \
     usr/bin/veyra-dock \
@@ -76,6 +77,14 @@ for app in session panel dock launcher settings monitor installer info doctor; d
 done
 grep -Fxq 'user = "user"' "$work/root/etc/greetd/config.toml" || {
     echo "Embedded greetd config does not target the Debian live user." >&2
+    exit 1
+}
+awk '
+    /^Package: / { target = ($2 == "user-setup") }
+    target && /^Status: install ok installed$/ { installed = 1 }
+    END { exit !installed }
+' "$work/root/var/lib/dpkg/status" || {
+    echo "The live image must explicitly install user-setup; APT recommendations are disabled." >&2
     exit 1
 }
 cmp "$work/root/usr/share/doc/deckcraft/ATTRIBUTION.md" \
