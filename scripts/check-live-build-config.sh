@@ -8,6 +8,8 @@ HOOK="$ROOT/config/hooks/normal/0900-veyra-greetd.hook.chroot"
 
 [ -s "$LIST" ] || { echo "Missing Veyra live package list." >&2; exit 1; }
 [ -s "$HOOK" ] || { echo "Missing Veyra live greetd hook." >&2; exit 1; }
+SECURITY_HOOK="$ROOT/config/hooks/normal/0910-veyra-security-source.hook.chroot"
+[ -s "$SECURITY_HOOK" ] || { echo "Missing Veyra Debian security source hook." >&2; exit 1; }
 
 awk '
     /^[[:space:]]*#/ || /^[[:space:]]*$/ { next }
@@ -38,7 +40,7 @@ grep -q 'greetd-config.toml.autologin.example' "$ROOT/packaging/build-deb.sh" ||
 
 # Keep the live boot username, greetd substitution and documented template aligned.
 BUILD_SCRIPT="$ROOT/scripts/build-live-image.sh"
-for required_option in --ignore-system-defaults --mode\ debian --distribution\ stable --mirror-bootstrap --mirror-chroot --mirror-binary; do
+for required_option in --ignore-system-defaults --mode\ debian --distribution\ stable --mirror-bootstrap --mirror-chroot --mirror-binary --security\ false; do
     grep -Fq -- "$required_option" "$BUILD_SCRIPT" || {
         echo "Live build script is missing required Debian isolation option: $required_option" >&2
         exit 1
@@ -57,6 +59,8 @@ grep -q 'initial_session' "$ROOT/config/greetd/config.toml.autologin.example"
 grep -q 'user = "veyra"' "$ROOT/config/greetd/config.toml.autologin.example"
 sh -n "$ROOT/scripts/build-live-image.sh"
 sh -n "$HOOK"
+sh -n "$SECURITY_HOOK"
+grep -q "stable-security main contrib non-free-firmware" "$SECURITY_HOOK"
 grep -q 'systemctl enable greetd.service' "$HOOK"
 grep -q 'user = "veyra"' "$ROOT/config/greetd/config.toml.autologin.example" || {
     echo "Autologin template must retain the installer username placeholder." >&2
