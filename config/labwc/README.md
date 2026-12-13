@@ -38,3 +38,10 @@ Veyra configures four named labwc workspaces: Home, Work, Study and Extra.
 - `Super+Shift+1` through `Super+Shift+4`: move the focused window to that workspace without switching.
 
 These are compositor-native labwc actions, not a custom IPC mechanism. The panel's current workspace text is still a placeholder; live workspace-state display and clickable workspace controls require a Wayland protocol integration and remain future work.
+
+## Veyra utility shortcuts
+
+- `Super+F2`: open the Veyra system monitor.
+- `Super+F3`: open Foot and run the read-only `veyra-doctor` diagnostics.
+
+The diagnostics shortcut opens a terminal so the PASS/WARN/FAIL report remains visible. Neither shortcut changes system settings.
