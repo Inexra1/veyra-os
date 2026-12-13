@@ -59,6 +59,8 @@ lb config \
     --keyring-packages "debian-archive-keyring" \
     --architectures amd64 \
     --linux-packages none \
+    --initramfs live-boot \
+    --initsystem systemd \
     --binary-images iso-hybrid \
     --debian-installer disabled \
     --archive-areas "main contrib non-free-firmware" \
