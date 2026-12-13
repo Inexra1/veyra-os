@@ -134,7 +134,11 @@ fn count_processes() -> usize {
 }
 
 fn format_uptime(contents: &str) -> Option<String> {
-    let seconds = contents.split_whitespace().next()?.parse::<u64>().ok()?;
+    let seconds = contents.split_whitespace().next()?.parse::<f64>().ok()?;
+    if !seconds.is_finite() || seconds < 0.0 {
+        return None;
+    }
+    let seconds = seconds as u64;
     let days = seconds / 86_400;
     let hours = (seconds % 86_400) / 3_600;
     let minutes = (seconds % 3_600) / 60;
