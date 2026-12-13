@@ -127,6 +127,18 @@ else
 fi
 
 if [ "$failures" -ne 0 ]; then
+    printf '%s\n' 'VEYRA_GRAPHICAL_FAILURE_DIAGNOSTICS_BEGIN'
+    printf 'LIVE_USER_RUNTIME_DIR=%s\n' "$runtime_dir"
+    ls -la "$runtime_dir" 2>&1 || true
+    printf '%s\n' 'LIVE_USER_AND_DESKTOP_PROCESSES:'
+    ps -eo pid,user,comm,%cpu,rss,args --sort=-rss | head -n 30 || true
+    printf '%s\n' 'GREETD_AND_GRAPHICAL_SYSTEMD_STATUS:'
+    systemctl --no-pager --full status greetd.service graphical.target 2>&1 || true
+    printf '%s\n' 'RECENT_GREETD_AND_LABWC_JOURNAL:'
+    journalctl -b --no-pager -u greetd.service -n 80 2>&1 || true
+    printf '%s\n' 'RECENT_SYSTEM_JOURNAL:'
+    journalctl -b --no-pager -n 100 2>&1 || true
+    printf '%s\n' 'VEYRA_GRAPHICAL_FAILURE_DIAGNOSTICS_END'
     printf 'VEYRA_GRAPHICAL_SESSION_RESULT=FAIL checks=%s\n' "$failures"
     printf '%s\n' 'VEYRA_GRAPHICAL_SESSION_REPORT_END'
     exit 1
