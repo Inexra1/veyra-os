@@ -68,6 +68,44 @@ lb config \
     --bootappend-live "boot=live components username=user hostname=veyra quiet"
 
 
+# Use a local, self-contained ISOLINUX theme. Ubuntu's live-build 3.0~a57
+# dereferences the packaged theme's absolute symlinks inside the chroot; those
+# links can point at bootloader packages that are only installed on the runner.
+# Materialize the boot files as regular files from the runner's Debian packages
+# so the chroot copy does not depend on those absolute paths.
+BOOTLOADER_TEMPLATE=/usr/share/live/build/bootloaders/isolinux
+ISOLINUX_SOURCE=/usr/lib/ISOLINUX/isolinux.bin
+SYSLINUX_BIOS_DIR=/usr/lib/syslinux/modules/bios
+if [ ! -d "$BOOTLOADER_TEMPLATE" ] || [ ! -s "$ISOLINUX_SOURCE" ] || [ ! -d "$SYSLINUX_BIOS_DIR" ]; then
+    echo "Required host ISOLINUX/Syslinux bootloader files are missing." >&2
+    echo "Install live-build, isolinux and syslinux-common before building." >&2
+    exit 1
+fi
+
+mkdir -p config/bootloaders/isolinux
+cp -a "$BOOTLOADER_TEMPLATE/." config/bootloaders/isolinux/
+install -m 0644 "$ISOLINUX_SOURCE" config/bootloaders/isolinux/isolinux.bin
+for module in hdt.c32 ldlinux.c32 libcom32.c32 libgpl.c32 libmenu.c32 libutil.c32 vesamenu.c32; do
+    if [ ! -s "$SYSLINUX_BIOS_DIR/$module" ]; then
+        echo "Required Syslinux BIOS module is missing: $SYSLINUX_BIOS_DIR/$module" >&2
+        exit 1
+    fi
+    install -m 0644 "$SYSLINUX_BIOS_DIR/$module" "config/bootloaders/isolinux/$module"
+done
+
+# No absolute symlinks should remain for live-build to dereference in chroot.
+if find config/bootloaders/isolinux -type l -print -quit | grep -q .; then
+    echo "ISOLINUX theme still contains symlinks; refusing an unreliable build." >&2
+    exit 1
+fi
+for asset in isolinux.bin ldlinux.c32 vesamenu.c32 libcom32.c32 libgpl.c32 libmenu.c32 libutil.c32; do
+    test -s "config/bootloaders/isolinux/$asset" || {
+        echo "ISOLINUX theme is missing required asset: $asset" >&2
+        exit 1
+    }
+done
+
+echo "Prepared self-contained ISOLINUX theme from installed Debian bootloader packages."
 echo "Live-build tree prepared at: $BUILD_DIR"
 echo "Starting live-build. This downloads Debian packages and can take a while."
 lb build
