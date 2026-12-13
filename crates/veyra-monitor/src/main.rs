@@ -112,7 +112,11 @@ fn read_top_processes(limit: usize) -> Vec<ProcessInfo> {
                 .and_then(|value| value.split_whitespace().next())
                 .and_then(|value| value.parse::<u64>().ok())
                 .unwrap_or(0);
-            Some(ProcessInfo { pid, name, memory_kib })
+            Some(ProcessInfo {
+                pid,
+                name,
+                memory_kib,
+            })
         })
         .collect::<Vec<_>>();
     sort_processes(processes, limit)
