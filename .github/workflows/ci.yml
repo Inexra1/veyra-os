@@ -67,5 +67,7 @@ jobs:
       - name: Build Debian package
         run: |
           sh packaging/build-deb.sh
-          dpkg-deb --info target/veyra-desktop_0.1.0_amd64.deb
-          dpkg-deb --contents target/veyra-desktop_0.1.0_amd64.deb
+          package=$(find target -maxdepth 1 -name 'veyra-desktop_*.deb' -print -quit)
+          test -n "$package"
+          dpkg-deb --info "$package"
+          dpkg-deb --contents "$package"
