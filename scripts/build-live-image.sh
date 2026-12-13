@@ -60,6 +60,10 @@ lb config \
     --archive-areas "main contrib non-free-firmware" \
     --bootappend-live "boot=live components username=user hostname=veyra quiet"
 
+# live-build creates and signs a local package keyring inside its bootstrap chroot.
+# Host-side gnupg is not visible there, so include it in the bootstrap base.
+printf '\nLB_BOOTSTRAP_INCLUDE="gnupg"\n' >> config/bootstrap
+
 echo "Live-build tree prepared at: $BUILD_DIR"
 echo "Starting live-build. This downloads Debian packages and can take a while."
 lb build
