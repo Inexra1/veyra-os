@@ -116,8 +116,7 @@ fn filter_processes(processes: Vec<ProcessInfo>, query: &str) -> Vec<ProcessInfo
     processes
         .into_iter()
         .filter(|process| {
-            process.name.to_lowercase().contains(&query)
-                || process.pid.to_string().contains(&query)
+            process.name.to_lowercase().contains(&query) || process.pid.to_string().contains(&query)
         })
         .collect()
 }
