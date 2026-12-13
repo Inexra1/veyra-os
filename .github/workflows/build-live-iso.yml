@@ -13,11 +13,16 @@ on:
       - "config/archives/**"
       - "config/hooks/**"
       - "config/greetd/**"
+      - "config/labwc/**"
+      - "config/mako/**"
+      - "config/dock/**"
+      - "scripts/veyra-session"
       - "data/**"
       - "packaging/**"
       - "scripts/build-live-image.sh"
       - "scripts/check-live-build-config.sh"
       - "scripts/write-image-manifest.sh"
+      - "scripts/verify-live-image.sh"
 
 permissions:
   contents: read
@@ -35,6 +40,8 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Install build dependencies
         run: |
@@ -85,27 +92,29 @@ jobs:
             ' 2>&1 | tee "$RUNNER_TEMP/live-build.log"
         shell: bash
 
+      - name: Verify ISO output and create build metadata
+        run: |
+          set -euo pipefail
+          sudo chown "$(id -u):$(id -g)" target/live-build
+          cd target/live-build
+          set -- *.iso
+          test "$#" -eq 1
+          iso=$1
+          sh ../../scripts/verify-live-image.sh "$iso" 2>&1 | tee "$RUNNER_TEMP/live-build.log"
+          sha256sum "$iso" > SHA256SUMS
+          sha256sum -c SHA256SUMS
+          sh ../../scripts/write-image-manifest.sh "$iso" BUILD-INFO.txt
+          echo "::notice::Verified $(cat SHA256SUMS) ($(stat -c %s "$iso") bytes)"
+          cat BUILD-INFO.txt
+
       - name: Report build failure context
         if: failure()
         run: |
           if test -f "$RUNNER_TEMP/live-build.log"; then
-            tail -25 "$RUNNER_TEMP/live-build.log" | while IFS= read -r line; do
+            tail -10 "$RUNNER_TEMP/live-build.log" | while IFS= read -r line; do
               echo "::error::${line//%/%25}"
             done
           fi
-
-      - name: Verify ISO output and create build metadata
-        run: |
-          set -eu
-          # live-build runs as root; return ownership so later artifact steps can read/write safely.
-          sudo chown -R "$(id -u):$(id -g)" target/live-build
-          iso=$(find target/live-build -maxdepth 1 -type f -name '*.iso' -size +0c -print -quit)
-          test -n "$iso"
-          test -s "$iso"
-          sha256sum "$iso" > target/live-build/SHA256SUMS
-          sh scripts/write-image-manifest.sh "$iso" target/live-build/BUILD-INFO.txt
-          cat target/live-build/SHA256SUMS
-          cat target/live-build/BUILD-INFO.txt
 
       - name: Upload ISO artifact
         uses: actions/upload-artifact@v4

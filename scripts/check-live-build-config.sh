@@ -47,7 +47,7 @@ grep -q 'greetd-config.toml.autologin.example' "$ROOT/packaging/build-deb.sh" ||
 
 # Keep the live boot username, greetd substitution and documented template aligned.
 BUILD_SCRIPT="$ROOT/scripts/build-live-image.sh"
-for required_option in --ignore-system-defaults --mode\ debian --distribution\ trixie --mirror-bootstrap --mirror-chroot --mirror-binary --security\ true --apt-recommends\ false --apt-indices\ false --firmware-chroot\ false --keyring-packages --linux-packages\ linux-image --linux-flavours\ amd64 --initramfs\ live-boot --initsystem\ systemd; do
+for required_option in --ignore-system-defaults --mode\ debian --distribution\ trixie --mirror-bootstrap --mirror-chroot --mirror-binary --mirror-chroot-security --mirror-binary-security --debian-installer\ none --security\ true --apt-recommends\ false --apt-indices\ false --firmware-chroot\ false --keyring-packages --linux-packages\ linux-image --linux-flavours\ amd64 --initramfs\ live-boot --initsystem\ systemd; do
     grep -Fq -- "$required_option" "$BUILD_SCRIPT" || {
         echo "Live build script is missing required Debian isolation option: $required_option" >&2
         exit 1
