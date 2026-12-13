@@ -23,7 +23,7 @@ struct Disk {
 }
 
 fn format_bytes(bytes: u64) -> String {
-    const UNITS: [&str; 4] = ["B", "KB", "GB", "TB"];
+    const UNITS: [&str; 5] = ["B", "KB", "MB", "GB", "TB"];
     let mut value = bytes as f64;
     let mut unit = 0;
     while value >= 1000.0 && unit < UNITS.len() - 1 {
@@ -300,5 +300,6 @@ mod tests {
     fn formats_disk_sizes() {
         assert_eq!(format_bytes(500_000_000_000), "500.0 GB");
         assert_eq!(format_bytes(512), "512 B");
+        assert_eq!(format_bytes(1_500_000), "1.5 MB");
     }
 }
