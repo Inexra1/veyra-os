@@ -1,0 +1,39 @@
+# Veyra graphical desktop runtime for Debian live-build.
+# Keep Wine/Bottles out of the default image; they remain optional additions.
+
+# Wayland desktop session
+labwc
+greetd
+foot
+pcmanfm
+mako
+dbus-user-session
+
+# GTK desktop runtime
+libgtk-4-1
+libgtk4-layer-shell0
+libglib2.0-0
+libwayland-client0
+
+# Network and audio
+network-manager
+network-manager-gnome
+pipewire
+pipewire-bin
+pipewire-pulse
+wireplumber
+pavucontrol
+
+# Laptop integration and basic fonts
+upower
+brightnessctl
+swayidle
+swaylock
+fonts-dejavu-core
+fonts-noto-core
+xdg-user-dirs
+
+# Live environment support
+live-boot
+live-config
+live-config-systemd
