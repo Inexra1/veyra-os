@@ -3,7 +3,13 @@
 set -eu
 [ "$#" -eq 1 ] && [ -s "$1" ] || { echo "Usage: $0 IMAGE.iso" >&2; exit 2; }
 work=$(mktemp -d)
-trap 'rm -rf "$work"' EXIT
+cleanup() {
+    # xorriso preserves read-only ISO directory modes. Restore owner access
+    # only in this private extraction tree before removing its contents.
+    chmod -R u+rwX "$work"
+    rm -rf "$work"
+}
+trap cleanup EXIT
 
 xorriso -abort_on FAILURE -indev "$1" -report_el_torito plain > "$work/catalog"
 cat "$work/catalog"

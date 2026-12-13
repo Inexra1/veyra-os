@@ -40,7 +40,7 @@ Veyra aims to keep the desktop lightweight. An idle-memory target below 1 GiB is
 
 ## Current development status
 
-The repository contains initial GTK4 panel and dock applications, a launcher, settings application, system monitor, read-only diagnostics utility, installer preflight, Debian packaging and a GitHub Actions live-image workflow. Some desktop integrations still require live-session validation. The ISO build has not yet completed successfully, and no write-capable installer is available.
+The repository contains initial GTK4 panel and dock applications, a launcher, settings application, system monitor, read-only diagnostics utility, installer preflight, Debian packaging and a GitHub Actions live-image workflow. Some desktop integrations still require live-session validation. The [amd64 live image workflow](config/live-build/README.md) checks the ISO contents, but boot and hardware testing remain outstanding. No write-capable installer is available.
 
 See the [roadmap](docs/ROADMAP.md) for completed and outstanding milestones. Do not treat a checked-in prototype or configuration file as proof that a feature has been tested on a running desktop.
 
