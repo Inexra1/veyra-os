@@ -24,9 +24,9 @@ rm -rf "$STAGE"
 mkdir -p "$STAGE/DEBIAN" "$STAGE/usr/bin" \
     "$STAGE/usr/share/applications" "$STAGE/usr/share/veyra" \
     "$STAGE/usr/share/doc/veyra-desktop" "$STAGE/etc/xdg/labwc" \
-    "$STAGE/etc/greetd"
+    "$STAGE/etc/greetd" "$STAGE/etc/xdg/mako"
 
-for binary in veyra-launcher veyra-panel veyra-dock veyra-settings veyra-monitor veyra-installer veyra-info; do
+for binary in veyra-launcher veyra-panel veyra-dock veyra-settings veyra-monitor veyra-installer veyra-info veyra-doctor; do
     if [ -x "$ROOT/target/release/$binary" ]; then
         install -m 0755 "$ROOT/target/release/$binary" "$STAGE/usr/bin/$binary"
     else
@@ -38,6 +38,7 @@ done
 install -m 0755 scripts/veyra-session "$STAGE/usr/bin/veyra-session"
 install -m 0644 data/applications/*.desktop "$STAGE/usr/share/applications/"
 install -m 0644 config/dock/default.conf "$STAGE/usr/share/veyra/dock-default.conf"
+install -m 0644 config/mako/config "$STAGE/etc/xdg/mako/config"
 install -m 0644 config/labwc/rc.xml config/labwc/menu.xml config/labwc/environment "$STAGE/etc/xdg/labwc/"
 install -m 0755 config/labwc/autostart "$STAGE/etc/xdg/labwc/autostart"
 install -m 0644 config/greetd/config.toml.example "$STAGE/usr/share/veyra/greetd-config.toml.example"
