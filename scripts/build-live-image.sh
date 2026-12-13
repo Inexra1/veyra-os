@@ -47,6 +47,7 @@ cp "$ROOT/config/hooks/normal/1000-install-local-debs.hook.chroot" "$BUILD_DIR/c
 chmod 0755 "$BUILD_DIR/config/hooks/normal/0900-veyra-greetd.hook.chroot" "$BUILD_DIR/config/hooks/normal/0910-veyra-security-source.hook.chroot" "$BUILD_DIR/config/hooks/normal/1000-install-local-debs.hook.chroot"
 
 cd "$BUILD_DIR"
+echo "Using live-build: $(lb --version 2>&1 | head -n 1)"
 lb config \
     --ignore-system-defaults \
     --mode debian \
@@ -62,7 +63,7 @@ lb config \
     --initramfs live-boot \
     --initsystem systemd \
     --binary-images iso-hybrid \
-    --debian-installer none \
+    --debian-installer false \
     --archive-areas "main contrib non-free-firmware" \
     --bootappend-live "boot=live components username=user hostname=veyra quiet"
 
