@@ -1,0 +1,13 @@
+#!/bin/sh
+# Configure greetd for the Debian live user's Veyra desktop session.
+set -eu
+
+install -d -m 0755 /etc/greetd
+sed 's/user = "veyra"/user = "user"/' \
+    /usr/share/veyra/greetd-config.toml.autologin.example \
+    > /etc/greetd/config.toml
+chmod 0644 /etc/greetd/config.toml
+
+# Enable greetd in the image without trying to start a display manager
+# inside the build chroot.
+systemctl enable greetd.service
