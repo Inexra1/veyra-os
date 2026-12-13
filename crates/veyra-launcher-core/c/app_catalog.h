@@ -11,6 +11,7 @@ typedef struct VeyraAppCatalog VeyraAppCatalog;
 
 VeyraAppCatalog *veyra_app_catalog_new(void);
 void veyra_app_catalog_free(VeyraAppCatalog *catalog);
+void veyra_app_catalog_refresh(VeyraAppCatalog *catalog);
 size_t veyra_app_catalog_count(const VeyraAppCatalog *catalog);
 const char *veyra_app_catalog_id_at(const VeyraAppCatalog *catalog, size_t index);
 const char *veyra_app_catalog_name_at(const VeyraAppCatalog *catalog, size_t index);
