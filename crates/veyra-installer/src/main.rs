@@ -12,6 +12,15 @@ const APP_ID: &str = "org.veyra.Installer";
 struct StorageAssessment {
     partition_count: usize,
     protected_partition_count: usize,
+    efi_partition_count: usize,
+    windows_heuristic_count: usize,
+    encrypted_partition_count: usize,
+    swap_partition_count: usize,
+    mounted_partition_count: usize,
+    unknown_partition_count: usize,
+    partition_table: String,
+    removable: bool,
+    read_only: bool,
     live_media_detected: bool,
     system_mounts: Vec<String>,
     summary: String,
@@ -52,6 +61,33 @@ fn assess_storage_device(device: &Value) -> StorageAssessment {
                 .map(move |mountpoint| format!("{name}:{mountpoint}"))
         })
         .collect::<Vec<_>>();
+    let count_matching = |predicate: fn(&Value) -> bool| {
+        partitions.iter().filter(|partition| predicate(partition)).count()
+    };
+    let efi_partition_count = count_matching(|partition| {
+        optional_text(partition.get("parttype"))
+            .eq_ignore_ascii_case("c12a7328-f81f-11d2-ba4b-00a0c93ec93b")
+    });
+    let windows_heuristic_count = count_matching(|partition| {
+        let filesystem = optional_text(partition.get("fstype"));
+        let part_type = optional_text(partition.get("parttype"));
+        filesystem.eq_ignore_ascii_case("ntfs")
+            || part_type.eq_ignore_ascii_case("ebd0a0a2-b9e5-4433-87c0-68b6b72699c7")
+            || part_type.eq_ignore_ascii_case("de94bba4-06d1-4d40-a16a-bfd50179d6ac")
+    });
+    let encrypted_partition_count = count_matching(|partition| {
+        optional_text(partition.get("fstype")).eq_ignore_ascii_case("crypto_luks")
+    });
+    let swap_partition_count = count_matching(|partition| {
+        optional_text(partition.get("fstype")).eq_ignore_ascii_case("swap")
+    });
+    let mounted_partition_count = count_matching(has_mountpoint);
+    let unknown_partition_count = count_matching(|partition| {
+        optional_text(partition.get("fstype")) == "—"
+    });
+    let partition_table = optional_text(device.get("pttype"));
+    let removable = device.get("rm").and_then(Value::as_bool).unwrap_or(false);
+    let read_only = device.get("ro").and_then(Value::as_bool).unwrap_or(false);
     let protected_partition_count = partitions
         .iter()
         .filter(|partition| classify_partition(partition) != "other data partition")
@@ -74,6 +110,15 @@ fn assess_storage_device(device: &Value) -> StorageAssessment {
     StorageAssessment {
         partition_count: partitions.len(),
         protected_partition_count,
+        efi_partition_count,
+        windows_heuristic_count,
+        encrypted_partition_count,
+        swap_partition_count,
+        mounted_partition_count,
+        unknown_partition_count,
+        partition_table,
+        removable,
+        read_only,
         live_media_detected,
         system_mounts,
         summary,
@@ -440,7 +485,7 @@ fn build_window(app: &Application) {
                 append_row(
                     &list,
                     &format!(
-                        "{}{}{}\n{}\n{}\nMounted: {} · Filesystem: {}\n{}\nAssessment: {} · partitions: {} · protected/unknown: {} · system mounts: {}\nReview: {}",
+                        "{}{}{}\n{}\n{}\nMounted: {} · Filesystem: {}\n{}\nAssessment: {} · partitions: {} · protected: {} · EFI: {} · possible Windows: {} · encrypted: {} · swap: {} · mounted: {} · unknown: {}\nSystem mounts: {} · table: {} · removable: {} · read-only: {}\nReview: {}",
                         disk.name,
                         model,
                         transport,
@@ -452,7 +497,16 @@ fn build_window(app: &Application) {
                         disk.assessment.summary,
                         disk.assessment.partition_count,
                         disk.assessment.protected_partition_count,
+                        disk.assessment.efi_partition_count,
+                        disk.assessment.windows_heuristic_count,
+                        disk.assessment.encrypted_partition_count,
+                        disk.assessment.swap_partition_count,
+                        disk.assessment.mounted_partition_count,
+                        disk.assessment.unknown_partition_count,
                         disk.assessment.system_mounts.join(", "),
+                        disk.assessment.partition_table,
+                        disk.assessment.removable,
+                        disk.assessment.read_only,
                         disk.review_notes.join(" ")
                     ),
                 );
@@ -579,6 +633,8 @@ mod tests {
         let assessment = assess_storage_device(&live_disk);
         assert_eq!(assessment.partition_count, 2);
         assert_eq!(assessment.protected_partition_count, 2);
+        assert_eq!(assessment.efi_partition_count, 1);
+        assert_eq!(assessment.unknown_partition_count, 0);
         assert!(assessment.live_media_detected);
         assert!(assessment.summary.contains("exclude this device"));
     }
@@ -593,6 +649,8 @@ mod tests {
         });
         let assessment = assess_storage_device(&disk);
         assert_eq!(assessment.system_mounts, vec!["sda2:/", "sda1:/boot/efi"]);
+        assert_eq!(assessment.efi_partition_count, 1);
+        assert_eq!(assessment.mounted_partition_count, 2);
         assert!(assessment.summary.contains("exclude this disk"));
     }
     #[test]
@@ -601,6 +659,15 @@ mod tests {
         let assessment = assess_storage_device(&disk);
         assert_eq!(assessment.partition_count, 0);
         assert_eq!(assessment.protected_partition_count, 0);
+        assert_eq!(assessment.efi_partition_count, 0);
+        assert_eq!(assessment.windows_heuristic_count, 0);
+        assert_eq!(assessment.encrypted_partition_count, 0);
+        assert_eq!(assessment.swap_partition_count, 0);
+        assert_eq!(assessment.mounted_partition_count, 0);
+        assert_eq!(assessment.unknown_partition_count, 0);
+        assert_eq!(assessment.partition_table, "—");
+        assert!(!assessment.removable);
+        assert!(!assessment.read_only);
         assert!(!assessment.live_media_detected);
         assert!(assessment.summary.contains("no partition is approved"));
     }
