@@ -4,8 +4,11 @@ set -eu
 
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 LIST="$ROOT/config/package-lists/veyra.list.chroot"
+HOOK="$ROOT/config/hooks/normal/0900-veyra-greetd.hook.chroot"
 
 [ -s "$LIST" ] || { echo "Missing Veyra live package list." >&2; exit 1; }
+[ -s "$HOOK" ] || { echo "Missing Veyra live greetd hook." >&2; exit 1; }
+
 awk '
     /^[[:space:]]*#/ || /^[[:space:]]*$/ { next }
     {
@@ -21,7 +24,7 @@ awk '
     END { exit bad }
 ' "$LIST"
 
-for required in labwc greetd foot pcmanfm mako live-boot live-config; do
+for required in labwc greetd foot pcmanfm mako live-boot live-config live-config-systemd; do
     grep -qx "$required" "$LIST" || {
         echo "Required live package missing: $required" >&2
         exit 1
@@ -29,4 +32,10 @@ for required in labwc greetd foot pcmanfm mako live-boot live-config; do
 done
 
 sh -n "$ROOT/scripts/build-live-image.sh"
+sh -n "$HOOK"
+grep -q 'systemctl enable greetd.service' "$HOOK"
+grep -q 'user = "veyra"' "$ROOT/config/greetd/config.toml.autologin.example" || {
+    echo "Autologin template must retain the installer username placeholder." >&2
+    exit 1
+}
 echo "Veyra live-build inputs are structurally valid."
