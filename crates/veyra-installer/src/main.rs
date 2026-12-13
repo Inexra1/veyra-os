@@ -148,9 +148,7 @@ fn storage_review_notes(device: &Value) -> Vec<String> {
         partition
             .get("parttype")
             .and_then(Value::as_str)
-            .is_some_and(|value| {
-                value.eq_ignore_ascii_case("c12a7328-f81f-11d2-ba4b-00a0c93ec93b")
-            })
+            .is_some_and(|value| value.eq_ignore_ascii_case("c12a7328-f81f-11d2-ba4b-00a0c93ec93b"))
     }) {
         notes.push(
             "EFI System Partition detected; preserve it unless a reviewed plan says otherwise."
