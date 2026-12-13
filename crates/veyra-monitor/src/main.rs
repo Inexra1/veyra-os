@@ -386,8 +386,7 @@ fn confirm_power_action(parent: &ApplicationWindow, action: &'static str, prompt
 #[cfg(test)]
 mod tests {
     use super::{
-        cpu_counters, cpu_usage, format_uptime, memory_values, sort_processes,
-        ProcessInfo,
+        cpu_counters, cpu_usage, format_uptime, memory_values, sort_processes, ProcessInfo,
     };
 
     #[test]
