@@ -1,0 +1,40 @@
+#!/bin/sh
+# Prepare and build a Veyra Debian live ISO in target/live-build.
+# This script only writes inside the repository's target directory.
+set -eu
+
+ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+BUILD_DIR="$ROOT/target/live-build"
+DEB=$(find "$ROOT/target" -maxdepth 1 -name 'veyra-desktop_*.deb' -print -quit)
+
+command -v lb >/dev/null 2>&1 || {
+    echo "live-build is required. Install it from the selected Debian release." >&2
+    exit 127
+}
+command -v dpkg-deb >/dev/null 2>&1 || {
+    echo "dpkg-deb is required." >&2
+    exit 127
+}
+if [ -z "$DEB" ]; then
+    echo "Build the Veyra application package first with sh packaging/build-deb.sh." >&2
+    exit 1
+fi
+
+rm -rf "$BUILD_DIR"
+mkdir -p "$BUILD_DIR/config/package-lists" "$BUILD_DIR/config/packages.chroot"
+cp "$ROOT/config/package-lists/veyra.list.chroot" "$BUILD_DIR/config/package-lists/"
+cp "$DEB" "$BUILD_DIR/config/packages.chroot/"
+
+cd "$BUILD_DIR"
+lb config \
+    --distribution stable \
+    --architectures amd64 \
+    --binary-images iso-hybrid \
+    --debian-installer live \
+    --archive-areas "main contrib non-free-firmware" \
+    --bootappend-live "boot=live components quiet"
+
+echo "Live-build tree prepared at: $BUILD_DIR"
+echo "Starting live-build. This downloads Debian packages and can take a while."
+lb build
+echo "Live image build finished. Inspect the generated ISO before testing it."
