@@ -27,11 +27,14 @@ fn assess_storage_device(device: &Value) -> StorageAssessment {
             .get("mountpoints")
             .and_then(Value::as_array)
             .is_some_and(|mountpoints| {
-                mountpoints.iter().filter_map(Value::as_str).any(|mountpoint| {
-                    mountpoint == "/cdrom"
-                        || mountpoint.starts_with("/run/live/")
-                        || mountpoint.starts_with("/lib/live/mount/")
-                })
+                mountpoints
+                    .iter()
+                    .filter_map(Value::as_str)
+                    .any(|mountpoint| {
+                        mountpoint == "/cdrom"
+                            || mountpoint.starts_with("/run/live/")
+                            || mountpoint.starts_with("/lib/live/mount/")
+                    })
             })
     });
     let protected_partition_count = partitions
@@ -450,8 +453,8 @@ fn append_row(list: &ListBox, text: &str) {
 #[cfg(test)]
 mod tests {
     use super::{
-        assess_storage_device, classify_partition, format_bytes, parse_disks,
-        storage_review_notes, total_memory_gib,
+        assess_storage_device, classify_partition, format_bytes, parse_disks, storage_review_notes,
+        total_memory_gib,
     };
     use serde_json::json;
 
