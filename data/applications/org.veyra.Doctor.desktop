@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Veyra Diagnostics
+Comment=Read-only checks for the Veyra desktop session
+Exec=foot -e veyra-doctor
+Icon=org.veyra.Doctor
+Terminal=false
+Categories=System;Utility;
+StartupNotify=false
