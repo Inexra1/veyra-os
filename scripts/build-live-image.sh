@@ -57,6 +57,7 @@ lb config \
     --mirror-binary https://deb.debian.org/debian/ \
     --security false \
     --apt-recommends false \
+    --apt-indices false \
     --keyring-packages "debian-archive-keyring" \
     --architectures amd64 \
     --linux-packages linux-image \
