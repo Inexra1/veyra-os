@@ -10,6 +10,7 @@ on:
       - "Cargo.lock"
       - "crates/**"
       - "config/package-lists/**"
+      - "config/archives/**"
       - "config/hooks/**"
       - "config/greetd/**"
       - "data/**"
