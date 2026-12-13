@@ -140,18 +140,25 @@ fn check_programs(path: &str) -> Vec<Check> {
 }
 
 fn counts(checks: &[Check]) -> (usize, usize, usize) {
-    checks.iter().fold((0, 0, 0), |(passed, warnings, failed), check| {
-        match check.state {
-            State::Pass => (passed + 1, warnings, failed),
-            State::Warn => (passed, warnings + 1, failed),
-            State::Fail => (passed, warnings, failed + 1),
-        }
-    })
+    checks
+        .iter()
+        .fold((0, 0, 0), |(passed, warnings, failed), check| {
+            match check.state {
+                State::Pass => (passed + 1, warnings, failed),
+                State::Warn => (passed, warnings + 1, failed),
+                State::Fail => (passed, warnings, failed + 1),
+            }
+        })
 }
 
 fn print_checks(checks: &[Check]) {
     for check in checks {
-        println!("[{}] {:<20} {}", check.state.label().to_uppercase(), check.name, check.detail);
+        println!(
+            "[{}] {:<20} {}",
+            check.state.label().to_uppercase(),
+            check.name,
+            check.detail
+        );
     }
 }
 
