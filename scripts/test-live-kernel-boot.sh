@@ -210,7 +210,7 @@ deadline=$(( $(date +%s) + 900 ))
 graphical_ready_epoch=
 while [ "$(date +%s)" -lt "$deadline" ]; do
     if [ -z "$graphical_ready_epoch" ] \
-        && grep -q 'VEYRA_GRAPHICAL_SESSION_RESULT=PASS' "$serial_log" 2>/dev/null; then
+        && grep -q 'VEYRA_GRAPHICAL_DESKTOP_READY=PASS' "$serial_log" 2>/dev/null; then
         graphical_ready_epoch=$(date +%s)
     fi
     if grep -q 'VEYRA_GRAPHICAL_SESSION_REPORT_END' "$serial_log" 2>/dev/null; then
@@ -240,6 +240,12 @@ if ! grep -q 'VEYRA_GRAPHICAL_SESSION_REPORT_END' "$serial_log" 2>/dev/null; the
     exit 1
 fi
 
+if ! grep -q 'VEYRA_GRAPHICAL_SESSION_RESULT=PASS' "$serial_log" 2>/dev/null; then
+    echo "Guest completed its report without passing the two-minute idle stability checks." >&2
+    [ ! -f "$serial_log" ] || tail -160 "$serial_log" >&2
+    save_diagnostics
+    exit 1
+fi
 if [ -z "$graphical_ready_epoch" ]; then
     echo "Guest completed its report without a graphical-ready timestamp." >&2
     save_diagnostics

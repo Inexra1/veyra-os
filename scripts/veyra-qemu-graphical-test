@@ -146,8 +146,9 @@ if [ "$failures" -ne 0 ]; then
     exit 1
 fi
 
-printf '%s\n' 'VEYRA_GRAPHICAL_SESSION_RESULT=PASS'
-# Allow the desktop to settle for the requested two minutes before sampling.
+printf '%s\n' 'VEYRA_GRAPHICAL_DESKTOP_READY=PASS'
+# Keep observing the same desktop for at least two minutes before finalizing
+# readiness and collecting idle resource measurements.
 sleep 120
 awk '/MemTotal:/ {total=$2} /MemAvailable:/ {available=$2} END {
   used=total-available
@@ -195,6 +196,34 @@ while read -r process_name process_pid process_rss process_ticks_before; do
         printf 'Guest_process_%s_PID=%s_exited_during_sample\n' "$process_name" "$process_pid"
     fi
 done < "$process_sample"
+
+idle_labwc_pid=$(pgrep -u "$user_uid" -x labwc 2>/dev/null | head -n 1 || true)
+idle_panel_pid=$(pgrep -u "$user_uid" -x veyra-panel 2>/dev/null | head -n 1 || true)
+idle_dock_pid=$(pgrep -u "$user_uid" -x veyra-dock 2>/dev/null | head -n 1 || true)
+idle_mako_pid=$(pgrep -u "$user_uid" -x mako 2>/dev/null | head -n 1 || true)
+[ -n "$idle_labwc_pid" ] && report_check idle_labwc_process PASS || report_check idle_labwc_process FAIL
+[ -n "$idle_panel_pid" ] && report_check idle_panel_process PASS || report_check idle_panel_process FAIL
+[ -n "$idle_dock_pid" ] && report_check idle_dock_process PASS || report_check idle_dock_process FAIL
+[ -n "$idle_mako_pid" ] && report_check idle_mako_process PASS || report_check idle_mako_process FAIL
+[ -S "$wayland_socket" ] && report_check idle_wayland_socket PASS || report_check idle_wayland_socket FAIL
+if systemctl is-active --quiet greetd.service; then
+    report_check idle_greetd_service PASS
+else
+    report_check idle_greetd_service FAIL
+fi
+if [ "$failures" -ne 0 ]; then
+    printf '%s\n' 'DESKTOP_IDLE_STABILITY_DIAGNOSTICS:'
+    ps -eo pid,ppid,stat,user,comm,%cpu,rss,args --sort=-rss | head -n 40 || true
+    journalctl -b --no-pager | grep -Ei 'veyra-(panel|dock)|labwc|segfault|core dumped|killed process|oom-kill|gtk|gdk|wayland' | tail -n 100 || true
+    if command -v coredumpctl >/dev/null 2>&1; then
+        coredumpctl list --no-pager 2>&1 | tail -n 40 || true
+    fi
+    printf 'VEYRA_GRAPHICAL_SESSION_RESULT=FAIL idle_checks=%s\n' "$failures"
+    printf '%s\n' 'VEYRA_GRAPHICAL_SESSION_REPORT_END'
+    exit 1
+fi
+
 printf 'QEMU_requested_max_clock=1.9GHz_not_enforced_by_TCG\n'
 printf '%s\n' 'Physical_RAM_frequency_voltage_and_timings=not_emulated'
+printf '%s\n' 'VEYRA_GRAPHICAL_SESSION_RESULT=PASS'
 printf '%s\n' 'VEYRA_GRAPHICAL_SESSION_REPORT_END'
