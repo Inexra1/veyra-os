@@ -24,7 +24,7 @@ awk '
     END { exit bad }
 ' "$LIST"
 
-for required in labwc greetd foot pcmanfm mako libglib2.0-0t64 live-boot live-config live-config-systemd; do
+for required in labwc greetd foot pcmanfm mako-notifier libglib2.0-0t64 live-boot live-config live-config-systemd; do
     grep -qx "$required" "$LIST" || {
         echo "Required live package missing: $required" >&2
         exit 1
