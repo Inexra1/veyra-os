@@ -57,6 +57,7 @@ This roadmap describes intended work, not completed features. Items are complete
 - [x] Add read-only per-device storage assessment with partition counts and best-effort live-media mount detection
 - [x] Display stable disk identity metadata (serial/WWN) and partition-table type for safer manual identification
 - [x] Explicitly identify and exclude disks containing the running `/`, `/boot`, or `/boot/efi` mounts from future target consideration
+- [x] Expand structured per-disk assessment with independent EFI, Windows-heuristic, encrypted, swap, mounted and unknown partition counts plus device flags
 - [x] Document installer safety boundaries and future dual-boot requirements
 
 - [x] Add a prototype Debian package builder for Veyra applications (CI package validation pending)
