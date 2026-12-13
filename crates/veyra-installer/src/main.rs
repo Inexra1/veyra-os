@@ -646,7 +646,7 @@ mod tests {
         let disk = json!({
             "children": [
                 {"name": "sda2", "fstype": "ext4", "mountpoints": ["/"]},
-                {"name": "sda1", "fstype": "vfat", "mountpoints": ["/boot/efi"]}
+                {"name": "sda1", "fstype": "vfat", "parttype": "c12a7328-f81f-11d2-ba4b-00a0c93ec93b", "mountpoints": ["/boot/efi"]}
             ]
         });
         let assessment = assess_storage_device(&disk);
