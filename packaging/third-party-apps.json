@@ -94,9 +94,8 @@
       "license": "MPL-2.0 for Brave source; redistributed Chromium and bundled components retain their respective upstream notices",
       "desktop_id": "brave-browser.desktop",
       "binary": "brave-browser",
-      "license_files": [
-        "/usr/share/doc/brave-browser/copyright"
-      ]
+      "license_files": [],
+      "license_source_url": "https://github.com/brave/brave-browser/blob/v1.101.63/LICENSE"
     }
   ],
   "brave_apt_keyring": {
