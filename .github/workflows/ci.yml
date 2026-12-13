@@ -22,6 +22,7 @@ jobs:
         run: |
           for script in scripts/*.sh; do sh -n "$script"; done
           sh scripts/check-package-manifests.sh
+          sh scripts/check-live-build-config.sh
           sh scripts/check-labwc-config.sh
           sh scripts/check-greetd-config.sh
           sh scripts/check-shell-apps.sh
