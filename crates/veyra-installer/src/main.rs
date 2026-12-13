@@ -116,7 +116,6 @@ fn parse_disks(contents: &str) -> Result<Vec<Disk>, String> {
     Ok(disks)
 }
 
-
 fn has_mountpoint(partition: &Value) -> bool {
     partition
         .get("mountpoints")
@@ -146,33 +145,57 @@ fn storage_review_notes(device: &Value) -> Vec<String> {
         notes.push("One or more partitions are mounted; manual review is required.".to_owned());
     }
     if children.iter().any(|partition| {
-        partition.get("parttype").and_then(Value::as_str)
-            .is_some_and(|value| value.eq_ignore_ascii_case("c12a7328-f81f-11d2-ba4b-00a0c93ec93b"))
+        partition
+            .get("parttype")
+            .and_then(Value::as_str)
+            .is_some_and(|value| {
+                value.eq_ignore_ascii_case("c12a7328-f81f-11d2-ba4b-00a0c93ec93b")
+            })
     }) {
-        notes.push("EFI System Partition detected; preserve it unless a reviewed plan says otherwise.".to_owned());
+        notes.push(
+            "EFI System Partition detected; preserve it unless a reviewed plan says otherwise."
+                .to_owned(),
+        );
     }
     if children.iter().any(|partition| {
-        let filesystem = partition.get("fstype").and_then(Value::as_str).unwrap_or("").to_ascii_lowercase();
-        let part_type = partition.get("parttype").and_then(Value::as_str).unwrap_or("").to_ascii_lowercase();
+        let filesystem = partition
+            .get("fstype")
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .to_ascii_lowercase();
+        let part_type = partition
+            .get("parttype")
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .to_ascii_lowercase();
         filesystem == "ntfs"
             || part_type == "ebd0a0a2-b9e5-4433-87c0-68b6b72699c7"
             || part_type == "de94bba4-06d1-4d40-a16a-bfd50179d6ac"
     }) {
-        notes.push("Possible Windows/data partition detected; this is heuristic, not proof.".to_owned());
+        notes.push(
+            "Possible Windows/data partition detected; this is heuristic, not proof.".to_owned(),
+        );
     }
     if children.iter().any(|partition| {
-        partition.get("fstype").and_then(Value::as_str)
+        partition
+            .get("fstype")
+            .and_then(Value::as_str)
             .is_some_and(|value| value.eq_ignore_ascii_case("crypto_luks"))
     }) {
         notes.push("Encrypted storage detected; contents are not inspected or changed.".to_owned());
     }
     if children.iter().any(|partition| {
-        partition.get("fstype").and_then(Value::as_str).map_or(true, str::is_empty)
+        partition
+            .get("fstype")
+            .and_then(Value::as_str)
+            .map_or(true, str::is_empty)
     }) {
         notes.push("Unknown partition metadata present; do not assume it is unused.".to_owned());
     }
 
-    notes.push("Review-only inventory: no disk or partition is marked safe for installation.".to_owned());
+    notes.push(
+        "Review-only inventory: no disk or partition is marked safe for installation.".to_owned(),
+    );
     notes
 }
 
@@ -427,7 +450,6 @@ mod tests {
         assert!(classify_partition(&unknown).starts_with("unknown"));
     }
 
-
     #[test]
     fn storage_review_never_marks_a_disk_safe() {
         let disk = json!({
@@ -443,9 +465,13 @@ mod tests {
             ]
         });
         let notes = storage_review_notes(&disk);
-        assert!(notes.iter().any(|note| note.contains("EFI System Partition")));
+        assert!(notes
+            .iter()
+            .any(|note| note.contains("EFI System Partition")));
         assert!(notes.iter().any(|note| note.contains("Windows/data")));
-        assert!(notes.iter().any(|note| note.contains("no disk or partition is marked safe")));
+        assert!(notes
+            .iter()
+            .any(|note| note.contains("no disk or partition is marked safe")));
     }
 
     #[test]
