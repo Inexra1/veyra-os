@@ -167,11 +167,22 @@ fn build_window(app: &Application) {
                 } else {
                     format!(" · {}", disk.transport)
                 };
+                let partition_details = if disk.partitions.is_empty() {
+                    "Partitions: not reported".to_owned()
+                } else {
+                    format!("Partitions: {}", disk.partitions.join(" | "))
+                };
                 append_row(
                     &list,
                     &format!(
-                        "{}{}{}\n{}\nMounted: {} · Filesystem: {}",
-                        disk.name, model, transport, detail, disk.mountpoints, disk.filesystem
+                        "{}{}{}\n{}\nMounted: {} · Filesystem: {}\n{}",
+                        disk.name,
+                        model,
+                        transport,
+                        detail,
+                        disk.mountpoints,
+                        disk.filesystem,
+                        partition_details
                     ),
                 );
             }
