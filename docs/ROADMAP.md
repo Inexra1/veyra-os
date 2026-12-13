@@ -46,7 +46,7 @@ This roadmap describes intended work, not completed features. Items are complete
 - [x] Add a compact five-second RAM-use and system-load summary to the panel
 - [x] Add read-only `veyra-doctor` checks for session identity, Wayland socket and required components
 - [x] Add and package a compact Veyra Mako notification theme
-- [x] Add a lightweight GTK4 system monitor with CPU sampling, memory usage, load average, uptime, process count and a top-eight resident-memory process view
+- [x] Add a lightweight GTK4 system monitor with CPU sampling, memory and swap usage, load average, uptime, process count and a top-eight resident-memory process view
 - [x] Add confirmation-gated suspend, restart and shutdown controls (requires systemd/logind policy permission)
 - [ ] Evaluate GTK4/Relm4 dependency and memory costs on target hardware
 - [ ] Implement and test the Subtle motion defaults and optional visual effects
