@@ -2,6 +2,28 @@ name: Build Veyra live ISO
 
 on:
   workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/build-live-iso.yml"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "crates/**"
+      - "config/package-lists/**"
+      - "config/archives/**"
+      - "config/hooks/**"
+      - "config/greetd/**"
+      - "config/labwc/**"
+      - "config/mako/**"
+      - "config/dock/**"
+      - "scripts/veyra-session"
+      - "data/**"
+      - "packaging/**"
+      - "scripts/build-live-image.sh"
+      - "scripts/check-live-build-config.sh"
+      - "scripts/write-image-manifest.sh"
+      - "scripts/verify-live-image.sh"
+      - "scripts/test-live-kernel-boot.sh"
   push:
     branches: [main]
     paths:
@@ -35,6 +57,9 @@ concurrency:
 jobs:
   build-iso:
     name: Build Debian live image (amd64)
+    # The privileged live-build container is restricted to this repository's
+    # own PRs; fork PRs do not execute it.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     steps:
@@ -71,7 +96,9 @@ jobs:
         run: sh packaging/build-deb.sh
 
       - name: Validate live-build configuration policy
-        run: sh scripts/check-live-build-config.sh
+        run: |
+          sh -n scripts/test-live-kernel-boot.sh
+          sh scripts/check-live-build-config.sh
 
       - name: Validate Debian runtime packages and build live ISO
         run: |
