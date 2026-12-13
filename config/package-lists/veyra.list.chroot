@@ -36,7 +36,8 @@ xdg-user-dirs
 # Storage inventory for installer preflight
 util-linux
 
-# Live environment support
+# Kernel and live environment support
+linux-image-amd64
 live-boot
 live-config
 live-config-systemd
