@@ -15,6 +15,8 @@ struct Metrics {
     cpu_percent: Option<f64>,
     memory_used_kib: Option<u64>,
     memory_total_kib: Option<u64>,
+    swap_used_kib: Option<u64>,
+    swap_total_kib: Option<u64>,
     load_average: Option<String>,
     uptime: Option<String>,
     process_count: usize,
@@ -71,6 +73,29 @@ fn memory_values(contents: &str) -> (Option<u64>, Option<u64>) {
         (Some(total), Some(available)) if available <= total => {
             (Some(total - available), Some(total))
         }
+        _ => (None, total),
+    }
+}
+
+fn swap_values(contents: &str) -> (Option<u64>, Option<u64>) {
+    let mut total = None;
+    let mut free = None;
+    for line in contents.lines() {
+        let Some((key, value)) = line.split_once(':') else {
+            continue;
+        };
+        let number = value
+            .split_whitespace()
+            .next()
+            .and_then(|part| part.parse::<u64>().ok());
+        match key {
+            "SwapTotal" => total = number,
+            "SwapFree" => free = number,
+            _ => {}
+        }
+    }
+    match (total, free) {
+        (Some(total), Some(free)) if free <= total => (Some(total - free), Some(total)),
         _ => (None, total),
     }
 }
@@ -154,6 +179,7 @@ fn read_metrics(previous_cpu: Option<(u64, u64)>) -> (Metrics, Option<(u64, u64)
     let current_cpu = cpu_counters(&cpu_text);
     let meminfo = fs::read_to_string("/proc/meminfo").unwrap_or_default();
     let (memory_used_kib, memory_total_kib) = memory_values(&meminfo);
+    let (swap_used_kib, swap_total_kib) = swap_values(&meminfo);
     let load_average = fs::read_to_string("/proc/loadavg")
         .ok()
         .and_then(|text| text.split_whitespace().next().map(str::to_owned));
@@ -165,6 +191,8 @@ fn read_metrics(previous_cpu: Option<(u64, u64)>) -> (Metrics, Option<(u64, u64)
             cpu_percent: cpu_usage(previous_cpu, current_cpu),
             memory_used_kib,
             memory_total_kib,
+            swap_used_kib,
+            swap_total_kib,
             load_average,
             uptime,
             process_count: count_processes(),
@@ -225,15 +253,21 @@ fn build_window(application: &Application) {
     memory_bar.set_show_text(true);
     add_metric(&grid, "Memory", &memory_value, &memory_bar, 1);
 
+    let swap_value = Label::new(Some("Swap unavailable"));
+    swap_value.set_halign(gtk::Align::Start);
+    let swap_bar = ProgressBar::new();
+    swap_bar.set_show_text(true);
+    add_metric(&grid, "Swap", &swap_value, &swap_bar, 2);
+
     let load_value = Label::new(Some("—"));
     load_value.set_halign(gtk::Align::Start);
     let uptime_value = Label::new(Some("—"));
     uptime_value.set_halign(gtk::Align::Start);
     let process_value = Label::new(Some("—"));
     process_value.set_halign(gtk::Align::Start);
-    add_text_metric(&grid, "Load average (1 min)", &load_value, 2);
-    add_text_metric(&grid, "Uptime", &uptime_value, 3);
-    add_text_metric(&grid, "Processes", &process_value, 4);
+    add_text_metric(&grid, "Load average (1 min)", &load_value, 4);
+    add_text_metric(&grid, "Uptime", &uptime_value, 5);
+    add_text_metric(&grid, "Processes", &process_value, 6);
 
     let process_heading = Label::new(Some("Top processes by memory"));
     process_heading.add_css_class("title-2");
@@ -280,6 +314,8 @@ fn build_window(application: &Application) {
     let cpu_bar_tick = cpu_bar.clone();
     let memory_value_tick = memory_value.clone();
     let memory_bar_tick = memory_bar.clone();
+    let swap_value_tick = swap_value.clone();
+    let swap_bar_tick = swap_bar.clone();
     let load_value_tick = load_value.clone();
     let uptime_value_tick = uptime_value.clone();
     let process_value_tick = process_value.clone();
@@ -312,6 +348,25 @@ fn build_window(application: &Application) {
             memory_value_tick.set_text("Unavailable");
             memory_bar_tick.set_fraction(0.0);
             memory_bar_tick.set_text(Some("—"));
+        }
+
+        match (metrics.swap_used_kib, metrics.swap_total_kib) {
+            (Some(used), Some(total)) if total > 0 => {
+                let fraction = used as f64 / total as f64;
+                swap_value_tick.set_text(&format!("{:.2} / {:.2} GiB", gib(used), gib(total)));
+                swap_bar_tick.set_fraction(fraction.clamp(0.0, 1.0));
+                swap_bar_tick.set_text(Some(&format!("{:.0}%", fraction * 100.0)));
+            }
+            (Some(_), Some(0)) => {
+                swap_value_tick.set_text("No swap configured");
+                swap_bar_tick.set_fraction(0.0);
+                swap_bar_tick.set_text(Some("—"));
+            }
+            _ => {
+                swap_value_tick.set_text("Unavailable");
+                swap_bar_tick.set_fraction(0.0);
+                swap_bar_tick.set_text(Some("—"));
+            }
         }
 
         load_value_tick.set_text(metrics.load_average.as_deref().unwrap_or("Unavailable"));
@@ -390,7 +445,8 @@ fn confirm_power_action(parent: &ApplicationWindow, action: &'static str, prompt
 #[cfg(test)]
 mod tests {
     use super::{
-        cpu_counters, cpu_usage, format_uptime, memory_values, sort_processes, ProcessInfo,
+        cpu_counters, cpu_usage, format_uptime, memory_values, sort_processes, swap_values,
+        ProcessInfo,
     };
 
     #[test]
@@ -408,6 +464,30 @@ mod tests {
         assert_eq!(
             memory_values("MemTotal: 4096 kB\nMemAvailable: 1024 kB\n"),
             (Some(3072), Some(4096))
+        );
+    }
+
+    #[test]
+    fn swap_usage_is_calculated_from_total_and_free() {
+        assert_eq!(
+            swap_values("SwapTotal: 2048 kB\nSwapFree: 512 kB\n"),
+            (Some(1536), Some(2048))
+        );
+    }
+
+    #[test]
+    fn zero_swap_is_reported_without_division() {
+        assert_eq!(
+            swap_values("SwapTotal: 0 kB\nSwapFree: 0 kB\n"),
+            (Some(0), Some(0))
+        );
+    }
+
+    #[test]
+    fn invalid_swap_values_are_rejected() {
+        assert_eq!(
+            swap_values("SwapTotal: 512 kB\nSwapFree: 1024 kB\n"),
+            (None, Some(512))
         );
     }
 
