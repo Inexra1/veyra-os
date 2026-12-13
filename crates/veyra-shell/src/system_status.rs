@@ -16,26 +16,32 @@ fn read_text(path: &str) -> Option<String> {
         .map(|value| value.trim().to_owned())
 }
 
+fn format_network(found_interface: bool, interface_up: bool) -> String {
+    if interface_up {
+        "Network online".to_owned()
+    } else if found_interface {
+        "Network offline".to_owned()
+    } else {
+        "Network —".to_owned()
+    }
+}
+
 fn network_label() -> String {
     let Ok(entries) = fs::read_dir("/sys/class/net") else {
-        return "Network —".to_owned();
+        return format_network(false, false);
     };
     let mut found_interface = false;
+    let mut interface_up = false;
     for entry in entries.flatten() {
         let name = entry.file_name().to_string_lossy().into_owned();
         if name == "lo" {
             continue;
         }
         found_interface = true;
-        if read_text(&format!("/sys/class/net/{name}/operstate")).as_deref() == Some("up") {
-            return format!("Network {name}");
-        }
+        interface_up |=
+            read_text(&format!("/sys/class/net/{name}/operstate")).as_deref() == Some("up");
     }
-    if found_interface {
-        "Network offline".to_owned()
-    } else {
-        "Network —".to_owned()
-    }
+    format_network(found_interface, interface_up)
 }
 
 fn format_battery(capacity: Option<u8>, status: &str) -> String {
@@ -136,7 +142,7 @@ pub fn read_system_status() -> SystemStatus {
 
 #[cfg(test)]
 mod tests {
-    use super::{format_audio, format_battery, format_resources};
+    use super::{format_audio, format_battery, format_network, format_resources};
 
     #[test]
     fn audio_muted_state_is_reported() {
@@ -146,6 +152,13 @@ mod tests {
     #[test]
     fn audio_volume_is_formatted_as_percentage() {
         assert_eq!(format_audio("Volume: 0.65"), "Audio 65%");
+    }
+
+    #[test]
+    fn network_state_is_compact_and_has_an_unavailable_state() {
+        assert_eq!(format_network(true, true), "Network online");
+        assert_eq!(format_network(true, false), "Network offline");
+        assert_eq!(format_network(false, false), "Network —");
     }
 
     #[test]

@@ -1,0 +1,264 @@
+#!/bin/sh
+# Boot the ISO's live kernel/initramfs in QEMU and require a real Veyra Wayland
+# session, layer-shell apps, a connected virtual display, and nonblank screen.
+# This tests graphical userspace, but deliberately bypasses the ISO bootloader;
+# BIOS/UEFI bootloader validation remains a separate acceptance test.
+set -eu
+
+if [ "$#" -lt 1 ] || [ "$#" -gt 2 ] || [ ! -s "$1" ]; then
+    echo "Usage: $0 IMAGE.iso [ARTIFACT-DIRECTORY]" >&2
+    exit 2
+fi
+
+iso=$(realpath "$1")
+artifact_dir=${2:-"$PWD/target/qemu-session-test"}
+for tool in xorriso qemu-system-x86_64 qemu-img python3 ps awk getconf; do
+    command -v "$tool" >/dev/null 2>&1 || {
+        echo "Required tool not found: $tool" >&2
+        exit 2
+    }
+done
+mkdir -p "$artifact_dir"
+artifact_dir=$(realpath "$artifact_dir")
+
+work=$(mktemp -d)
+qemu_pid=
+monitor_pid=
+cleanup() {
+    if [ -n "$monitor_pid" ]; then
+        kill "$monitor_pid" 2>/dev/null || true
+        wait "$monitor_pid" 2>/dev/null || true
+    fi
+    if [ -n "$qemu_pid" ]; then
+        kill "$qemu_pid" 2>/dev/null || true
+        wait "$qemu_pid" 2>/dev/null || true
+    fi
+    chmod -R u+rwX "$work" 2>/dev/null || true
+    rm -rf "$work"
+}
+trap cleanup EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+mkdir "$work/live"
+xorriso -abort_on FAILURE -osirrox on -indev "$iso" \
+    -extract /live "$work/live" >/dev/null 2>&1
+
+set -- "$work"/live/vmlinuz*
+kernel=$1
+[ -s "$kernel" ] || { echo "Live kernel not found in ISO" >&2; exit 1; }
+set -- "$work"/live/initrd.img*
+initrd=$1
+[ -s "$initrd" ] || { echo "Live initramfs not found in ISO" >&2; exit 1; }
+
+# Requested QEMU test profile: 4 GiB RAM; two cores/four logical CPUs; a
+# disposable 32 GiB disk and read-only live ISO each capped at 50,000,000 B/s.
+# TCG does not enforce a 1.9 GHz ceiling or emulate DDR3L timings/voltage.
+disk_image="$work/veyra-test-disk.qcow2"
+qemu-img create -q -f qcow2 "$disk_image" 32G
+serial_log="$work/serial.log"
+host_metrics="$work/qemu-host-metrics.log"
+monitor_socket="$work/qemu-monitor.sock"
+screenshot="$artifact_dir/VEYRA-QEMU-GUI.ppm"
+qemu-system-x86_64 \
+    -machine q35,accel=tcg \
+    -cpu max \
+    -m 4096 \
+    -smp 4,sockets=1,cores=2,threads=2 \
+    -drive "file=$disk_image,if=virtio,format=qcow2,cache=none,bps=50000000" \
+    -drive "file=$iso,if=none,id=liveiso,media=cdrom,readonly=on,bps=50000000" \
+    -device virtio-scsi-pci,id=scsi \
+    -device scsi-cd,drive=liveiso,bus=scsi.0 \
+    -vga virtio \
+    -kernel "$kernel" \
+    -initrd "$initrd" \
+    -append "boot=live components console=ttyS0,115200n8 systemd.show_status=1 loglevel=4 veyra.qemu_test=1" \
+    -display vnc=127.0.0.1:1 \
+    -serial "file:$serial_log" \
+    -monitor "unix:$monitor_socket,server=on,wait=off" \
+    -no-reboot \
+    -no-shutdown \
+    -netdev user,id=net0 \
+    -device virtio-net-pci,netdev=net0 \
+    >"$work/qemu.stderr" 2>&1 &
+qemu_pid=$!
+qemu_is_running() {
+    state=$(ps -p "$qemu_pid" -o stat= 2>/dev/null | awk 'NR == 1 { print $1 }')
+    [ -n "$state" ] || return 1
+    case "$state" in
+        Z*|X*) return 1 ;;
+        *) return 0 ;;
+    esac
+}
+
+# Track the host-side QEMU process separately from guest measurements.
+(
+    max_rss=0
+    max_cpu=0
+    clock_ticks=$(getconf CLK_TCK)
+    previous_ticks=$(awk '{ print $14 + $15 }' "/proc/$qemu_pid/stat" 2>/dev/null || echo 0)
+    previous_time=$(date +%s)
+    while qemu_is_running; do
+        rss=$(ps -p "$qemu_pid" -o rss= 2>/dev/null || echo 0)
+        awk -v n="$rss" -v m="$max_rss" 'BEGIN { exit !(n > m) }' && max_rss=$rss
+        sleep 5
+        if qemu_is_running; then
+            current_ticks=$(awk '{ print $14 + $15 }' "/proc/$qemu_pid/stat" 2>/dev/null || echo "$previous_ticks")
+            current_time=$(date +%s)
+            elapsed=$((current_time - previous_time))
+            if [ "$elapsed" -gt 0 ]; then
+                cpu=$(awk -v old="$previous_ticks" -v new="$current_ticks" -v elapsed="$elapsed" -v hz="$clock_ticks" \
+                    'BEGIN { printf "%.1f", 100 * (new - old) / (hz * elapsed) }')
+                awk -v n="$cpu" -v m="$max_cpu" 'BEGIN { exit !(n > m) }' && max_cpu=$cpu
+            fi
+            previous_ticks=$current_ticks
+            previous_time=$current_time
+        fi
+        {
+            echo "VEYRA_QEMU_HOST_METRICS"
+            echo "QEMU_peak_host_RSS_kB=$max_rss"
+            echo "QEMU_peak_host_CPU_percent_of_one_logical_CPU=$max_cpu"
+            echo "NOTE=Host QEMU process only; sampled 5-second host CPU/RSS, separate from guest measurements."
+        } > "$host_metrics.tmp"
+        mv "$host_metrics.tmp" "$host_metrics"
+    done
+    {
+        echo "VEYRA_QEMU_HOST_METRICS"
+        echo "QEMU_peak_host_RSS_kB=$max_rss"
+        echo "QEMU_peak_host_CPU_percent_of_one_logical_CPU=$max_cpu"
+        echo "NOTE=Host QEMU process only; sampled 5-second host CPU/RSS, separate from guest measurements."
+    } > "$host_metrics.tmp"
+    mv "$host_metrics.tmp" "$host_metrics"
+) &
+monitor_pid=$!
+
+save_diagnostics() {
+    [ ! -f "$serial_log" ] || cp "$serial_log" "$artifact_dir/VEYRA-QEMU-serial.log"
+    [ ! -f "$host_metrics" ] || cp "$host_metrics" "$artifact_dir/VEYRA-QEMU-host-metrics.txt"
+    [ ! -f "$work/qemu.stderr" ] || cp "$work/qemu.stderr" "$artifact_dir/VEYRA-QEMU-stderr.log"
+}
+
+# Wait for the guest-side report, which checks the live user, greetd config,
+# compositor process, Wayland socket, panel, dock, notifications and DRM output.
+deadline=$(( $(date +%s) + 900 ))
+while [ "$(date +%s)" -lt "$deadline" ]; do
+    if grep -q 'VEYRA_GRAPHICAL_SESSION_RESULT=PASS' "$serial_log" 2>/dev/null \
+        && grep -q 'VEYRA_GRAPHICAL_SESSION_REPORT_END' "$serial_log" 2>/dev/null; then
+        break
+    fi
+    if grep -q 'VEYRA_GRAPHICAL_SESSION_RESULT=FAIL' "$serial_log" 2>/dev/null; then
+        echo "Guest reported that the graphical session is not ready." >&2
+        [ ! -f "$serial_log" ] || tail -160 "$serial_log" >&2
+        save_diagnostics
+        exit 1
+    fi
+    if ! qemu_is_running; then
+        echo "QEMU exited before the graphical-session report was collected." >&2
+        cat "$work/qemu.stderr" >&2
+        [ ! -f "$serial_log" ] || tail -160 "$serial_log" >&2
+        save_diagnostics
+        exit 1
+    fi
+    sleep 5
+done
+
+if ! grep -q 'VEYRA_GRAPHICAL_SESSION_REPORT_END' "$serial_log" 2>/dev/null; then
+    echo "Timed out waiting for a verified Wayland session and resource report." >&2
+    cat "$work/qemu.stderr" >&2
+    [ ! -f "$serial_log" ] || tail -200 "$serial_log" >&2
+    save_diagnostics
+    exit 1
+fi
+
+# Capture and inspect the guest's actual VNC framebuffer. A text login prompt
+# cannot pass the separate in-guest compositor/client readiness checks above.
+if ! python3 - "$monitor_socket" "$screenshot" <<'PY'
+import socket
+import sys
+import time
+
+monitor_path, screenshot_path = sys.argv[1:]
+with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as monitor:
+    monitor.settimeout(10)
+    monitor.connect(monitor_path)
+    greeting = bytearray()
+    while b"(qemu)" not in greeting:
+        chunk = monitor.recv(4096)
+        if not chunk:
+            raise SystemExit("QEMU monitor closed before its prompt")
+        greeting.extend(chunk)
+    monitor.sendall(f"screendump {screenshot_path}\n".encode())
+    response = bytearray()
+    deadline = time.monotonic() + 10
+    while b"(qemu)" not in response and time.monotonic() < deadline:
+        try:
+            chunk = monitor.recv(4096)
+        except socket.timeout:
+            break
+        if not chunk:
+            break
+        response.extend(chunk)
+
+with open(screenshot_path, "rb") as image:
+    data = image.read()
+
+# Parse the P6 header without consuming any binary pixel bytes as whitespace.
+index = 0
+def token():
+    global index
+    while index < len(data):
+        if data[index:index + 1] == b"#":
+            newline = data.find(b"\n", index)
+            if newline < 0:
+                raise SystemExit("Invalid PPM comment")
+            index = newline + 1
+        elif data[index:index + 1] in b" \t\r\n":
+            index += 1
+        else:
+            break
+    start = index
+    while index < len(data) and data[index:index + 1] not in b" \t\r\n":
+        index += 1
+    if start == index:
+        raise SystemExit("Incomplete PPM header")
+    return data[start:index]
+
+if token() != b"P6":
+    raise SystemExit("QEMU screenshot is not a binary PPM image")
+width = int(token())
+height = int(token())
+maximum = int(token())
+if index >= len(data) or data[index:index + 1] not in b" \t\r\n":
+    raise SystemExit("Invalid PPM pixel delimiter")
+if data[index:index + 2] == b"\r\n":
+    index += 2
+else:
+    index += 1
+pixels = data[index:]
+expected_bytes = width * height * 3
+if width < 320 or height < 200 or maximum != 255 or len(pixels) != expected_bytes:
+    raise SystemExit("QEMU screenshot has invalid dimensions or pixel data")
+
+sampled_colors = {
+    pixels[offset:offset + 3]
+    for offset in range(0, len(pixels), 3 * 97)
+}
+nonblack = sum(
+    1 for offset in range(0, len(pixels), 3)
+    if pixels[offset:offset + 3] != b"\0\0\0"
+)
+if len(sampled_colors) < 8 or nonblack < (width * height) // 100:
+    raise SystemExit("QEMU framebuffer is blank or has insufficient rendered content")
+
+print(f"Captured Veyra QEMU framebuffer: {width}x{height}, {len(sampled_colors)} sampled colors")
+PY
+then
+    save_diagnostics
+    exit 1
+fi
+
+save_diagnostics
+cat "$artifact_dir/VEYRA-QEMU-host-metrics.txt"
+echo "QEMU graphical-session smoke test passed with a connected display, Wayland socket, greetd, labwc, panel, dock, notifications, and rendered framebuffer."
+grep -E 'VEYRA_GRAPHICAL_SESSION_RESULT=|VEYRA_GRAPHICAL_CHECK_|Guest_RAM_|Guest_CPU_|QEMU_CPU_frequency|DDR3L_|Top_processes|^ *[0-9]+ ' "$artifact_dir/VEYRA-QEMU-serial.log" | tail -50

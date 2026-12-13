@@ -8,4 +8,5 @@ description = "Graphical application launcher for the Veyra desktop"
 
 [dependencies]
 gtk = { package = "gtk4", version = "0.9" }
+veyra-appearance = { path = "../veyra-appearance" }
 veyra-launcher-core = { path = "../veyra-launcher-core" }

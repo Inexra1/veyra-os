@@ -76,10 +76,11 @@ impl Default for DockConfig {
 
 /// Parse the user's dock pin list.
 ///
-/// Each non-comment line contains a supported desktop file ID and a display
-/// label separated by a vertical bar. Unsupported IDs and malformed lines
-/// are ignored so one bad entry cannot prevent the desktop from starting.
+/// Each non-comment line contains a safe desktop file ID and display label
+/// separated by a vertical bar. Malformed, path-like and duplicate IDs are
+/// ignored so one bad entry cannot prevent the desktop from starting.
 pub fn parse_dock_pins(contents: &str) -> Vec<DockItem> {
+    let mut seen = HashSet::new();
     contents
         .lines()
         .filter_map(|line| {
@@ -90,13 +91,7 @@ pub fn parse_dock_pins(contents: &str) -> Vec<DockItem> {
             let (desktop_id, label) = line.split_once('|')?;
             let desktop_id = desktop_id.trim();
             let label = label.trim();
-            let supported = [
-                "veyra-launcher.desktop",
-                "pcmanfm.desktop",
-                "foot.desktop",
-                "org.veyra.Settings.desktop",
-            ];
-            if label.is_empty() || !supported.contains(&desktop_id) {
+            if label.is_empty() || !valid_desktop_id(desktop_id) || !seen.insert(desktop_id) {
                 return None;
             }
             Some(DockItem {
@@ -109,14 +104,25 @@ pub fn parse_dock_pins(contents: &str) -> Vec<DockItem> {
         .collect()
 }
 
-/// Map the initial dock desktop-file IDs to their Wayland application IDs.
-pub fn wayland_app_id_for_dock_entry(desktop_id: &str) -> Option<&'static str> {
+fn valid_desktop_id(desktop_id: &str) -> bool {
+    desktop_id.len() <= 255
+        && desktop_id.ends_with(".desktop")
+        && desktop_id
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'_' | b'-'))
+}
+
+/// Map a desktop file ID to its application ID when the mapping is known.
+/// Most third-party desktop entries use the desktop ID without its `.desktop`
+/// suffix as the Wayland app ID, so that safe, data-driven fallback is also
+/// returned for applications such as WordCraft, BlueJ and Brave.
+pub fn wayland_app_id_for_dock_entry(desktop_id: &str) -> Option<&str> {
     match desktop_id {
         "veyra-launcher.desktop" => Some("org.veyra.Launcher"),
         "pcmanfm.desktop" => Some("pcmanfm"),
         "foot.desktop" => Some("foot"),
         "org.veyra.Settings.desktop" => Some("org.veyra.Settings"),
-        _ => None,
+        _ => desktop_id.strip_suffix(".desktop"),
     }
 }
 
@@ -218,7 +224,8 @@ foot.desktop|Terminal
 pcmanfm.desktop|Files
 invalid
 ../bad.desktop|Bad
-missing-label.desktop|",
+missing-label.desktop|
+foot.desktop|Duplicate",
         );
         assert_eq!(pins.len(), 2);
         assert_eq!(pins[0].desktop_id, "foot.desktop");
@@ -236,7 +243,15 @@ missing-label.desktop|",
             wayland_app_id_for_dock_entry("pcmanfm.desktop"),
             Some("pcmanfm")
         );
-        assert_eq!(wayland_app_id_for_dock_entry("unknown.desktop"), None);
+        assert_eq!(
+            wayland_app_id_for_dock_entry("ai.storyteller.wordcraft.desktop"),
+            Some("ai.storyteller.wordcraft")
+        );
+        assert_eq!(
+            wayland_app_id_for_dock_entry("bluej.desktop"),
+            Some("bluej")
+        );
+        assert_eq!(wayland_app_id_for_dock_entry("unknown"), None);
     }
 
     #[test]
@@ -252,6 +267,23 @@ pcmanfm.desktop|Files",
         assert_eq!(running[0].desktop_id, "foot.desktop");
         assert!(!running[0].pinned);
         assert!(running[0].running);
+    }
+
+    #[test]
+    fn installed_desktop_app_ids_can_be_pinned_and_marked_running() {
+        let pinned = parse_dock_pins(
+            "ai.storyteller.wordcraft.desktop|WordCraft\nbluej.desktop|BlueJ\nbrave-browser.desktop|Brave",
+        );
+        let running = running_dock_entries(
+            &pinned,
+            &[
+                "ai.storyteller.wordcraft".to_owned(),
+                "brave-browser".to_owned(),
+            ],
+        );
+        assert_eq!(running.len(), 2);
+        assert_eq!(running[0].desktop_id, "ai.storyteller.wordcraft.desktop");
+        assert_eq!(running[1].desktop_id, "brave-browser.desktop");
     }
 
     #[test]

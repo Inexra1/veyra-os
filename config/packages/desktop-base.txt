@@ -1,11 +1,11 @@
 # Initial desktop package selection for Veyra.
 # This is a reviewable package list, not an installation script.
-# Validate package availability against the selected Debian stable release.
+# Validate package availability against Debian 13 (Trixie).
 
 labwc
 greetd
 foot
 pcmanfm
-mako
+mako-notifier
 dbus-user-session
 libgtk4-layer-shell0

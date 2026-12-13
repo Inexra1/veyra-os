@@ -8,4 +8,5 @@ description = "Read-only installation preflight for Veyra OS"
 
 [dependencies]
 gtk = { package = "gtk4", version = "0.9" }
+veyra-appearance = { path = "../veyra-appearance" }
 serde_json = "1"
