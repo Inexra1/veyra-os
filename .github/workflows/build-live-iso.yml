@@ -45,6 +45,7 @@ on:
       - "scripts/check-live-build-config.sh"
       - "scripts/write-image-manifest.sh"
       - "scripts/verify-live-image.sh"
+      - "scripts/test-live-kernel-boot.sh"
 
 permissions:
   contents: read
@@ -143,11 +144,13 @@ jobs:
       - name: Report build failure context
         if: failure()
         run: |
-          if test -f "$RUNNER_TEMP/live-build.log"; then
-            tail -10 "$RUNNER_TEMP/live-build.log" | while IFS= read -r line; do
-              echo "::error::${line//%/%25}"
-            done
-          fi
+          for log in "$RUNNER_TEMP/live-build.log" "$RUNNER_TEMP/qemu-boot.log"; do
+            if test -f "$log"; then
+              tail -20 "$log" | while IFS= read -r line; do
+                echo "::error::${line//%/%25}"
+              done
+            fi
+          done
 
       - name: Upload ISO artifact
         uses: actions/upload-artifact@v4
