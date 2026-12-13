@@ -1,0 +1,15 @@
+#!/bin/sh
+# Install Veyra's locally built package without live-build's temporary signed
+# local APT repository (which requires interactive GnuPG key generation).
+set -eu
+
+DEB_DIR=/tmp/local-debs
+set -- "$DEB_DIR"/*.deb
+
+if [ ! -f "$1" ]; then
+    echo "No staged Veyra Debian package found in $DEB_DIR." >&2
+    exit 1
+fi
+
+apt-get install --yes "$@"
+rm -rf "$DEB_DIR"
