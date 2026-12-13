@@ -13,15 +13,15 @@ The first command downloads the pinned official GitHub release assets in
 [`packaging/third-party-apps.json`](../packaging/third-party-apps.json), checks
 the committed SHA-256 digest and byte size, and checks each Debian package's
 name, version and architecture. It also stages Brave's official APT archive
-keyring below the ignored `target/` directory and records that file's SHA-256
-for diagnostics. No packages are installed by this command.
+keyring below the ignored `target/` directory and verifies its committed
+SHA-256 digest and byte size. No packages are installed by this command.
 
 The second command verifies the cached app-package hashes again, asks for
 confirmation, installs Debian's `default-jdk`, configures Brave's stable APT
 source with a repository-scoped `Signed-By` keyring, and lets APT resolve the
 vendor dependencies. The Brave keyring is fetched from Brave's official HTTPS
-endpoint; it is not yet pinned by a committed checksum, but APT validates
-repository metadata against it after bootstrap. This adds the official Brave
+endpoint and checked against the committed size and SHA-256 pin; APT then
+validates repository metadata against that key. This adds the official Brave
 source for future browser updates. The installer requires working Debian APT
 configuration and network access. The optional bundle is not built into the
 live ISO by default.
@@ -69,7 +69,9 @@ integration job.
 ## Verification performed by CI
 
 The `optional-apps` job in Rust CI is configured to run in a clean
-`debian:trixie-slim` container. It records package dependency fields and
+`debian:trixie-slim` container. It disables the base image's `/usr/share/doc`
+exclusion before installing vendor packages so upstream license files are
+actually present for inspection. It records package dependency fields and
 installed versions, checks all manifest-listed license/notice files and desktop
 entries, validates desktop files, compiles and runs a small OpenJDK program,
 compiles Veyra's GLib/GIO application-catalog bridge, and exercises catalog
@@ -81,11 +83,12 @@ reports per-app peak RSS and elapsed smoke-test time; these are CI-container
 measurements, **not** target-laptop benchmarks. The report and console log are
 uploaded even when a test fails.
 
-The SHA-256 values were recorded from official GitHub release-asset metadata
-and are checked against downloaded bytes. This workflow does not currently
-verify detached OpenPGP signatures. A successful package/launch smoke test is
-not a substitute for interactive document editing, BlueJ project workflows,
-media playback, hardware GPU testing, or a full graphical session test.
+App-package SHA-256 values are checked against the pinned release-asset
+metadata; the Brave keyring is pinned by its observed official HTTPS asset size
+and SHA-256. The workflow does not currently verify detached OpenPGP signatures
+for the downloaded app packages. A successful package/launch smoke test is not
+a substitute for interactive document editing, BlueJ project workflows, media
+playback, hardware GPU testing, or a full graphical session test.
 
 Before updating a pin, review the vendor release, package control fields,
 dependency set, license and notices, desktop entry, package scripts, keyring or

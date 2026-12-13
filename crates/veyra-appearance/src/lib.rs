@@ -76,7 +76,8 @@ pub fn save_settings(settings: &DesktopSettings) -> io::Result<()> {
 /// The optional callback receives new settings after an atomic save or rename.
 pub fn watch_settings(application: &Application, on_change: impl Fn(DesktopSettings) + 'static) {
     if let Some(monitor) = install_appearance_monitor(on_change) {
-        application.connect_shutdown(move |_| drop(monitor));
+        let monitor = Rc::new(RefCell::new(Some(monitor)));
+        application.connect_shutdown(move |_| drop(monitor.borrow_mut().take()));
     }
 }
 

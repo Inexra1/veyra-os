@@ -99,6 +99,11 @@
       ]
     }
   ],
+  "brave_apt_keyring": {
+    "url": "https://brave-browser-apt-release.s3.brave.com/brave-browser-archive-keyring.gpg",
+    "sha256": "c85e85aa3d1783ffaa649ee8dbbc22af7f87192d304602d37e3018226b394788",
+    "size_bytes": 3724
+  },
   "openjdk": {
     "package": "default-jdk",
     "source": "Debian 13 Trixie APT archive",

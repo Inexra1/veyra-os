@@ -23,7 +23,7 @@ fi
     exit 1
 }
 
-for required_tool in apt-get dpkg dpkg-deb python3 sha256sum wc tr curl install grep readlink; do
+for required_tool in apt-get dpkg dpkg-deb python3 sha256sum wc tr awk curl install grep readlink; do
     command -v "$required_tool" >/dev/null 2>&1 || {
         echo "$required_tool is required." >&2
         exit 127
@@ -48,6 +48,23 @@ BRAVE_KEYRING="$PACKAGE_DIR/brave-browser-archive-keyring.gpg"
     echo "Missing $BRAVE_KEYRING. First run: sh scripts/prepare-third-party-apps.sh" >&2
     exit 1
 }
+while IFS="$(printf '\t')" read -r expected_sha expected_size; do
+    [ -n "$expected_sha" ] || continue
+    [ "$(wc -c < "$BRAVE_KEYRING" | tr -d ' ')" = "$expected_size" ] || {
+        echo "Brave APT keyring size does not match the reviewed pin." >&2
+        exit 1
+    }
+    printf '%s  %s\n' "$expected_sha" "$BRAVE_KEYRING" | sha256sum --check
+done <<EOF
+$(python3 - "$MANIFEST" <<'PY'
+import json
+import sys
+with open(sys.argv[1], encoding="utf-8") as stream:
+    keyring = json.load(stream)["brave_apt_keyring"]
+print("\t".join(str(keyring[key]) for key in ("sha256", "size_bytes")))
+PY
+)
+EOF
 
 while IFS="$(printf '\t')" read -r app expected_sha expected_size package_name version_prefix; do
     [ -n "$app" ] || continue

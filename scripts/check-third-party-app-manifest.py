@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate the reviewed, pinned official Debian package metadata offline."""
+"""Validate pinned official Debian packages and the Brave APT keyring offline."""
 
 from __future__ import annotations
 
@@ -11,6 +11,12 @@ from pathlib import Path
 # Keep release identity, asset bytes, and package identity together. Updating a
 # pin requires reviewing the official release metadata and updating this table
 # as well as the human-readable manifest.
+BRAVE_APT_KEYRING = {
+    "url": "https://brave-browser-apt-release.s3.brave.com/brave-browser-archive-keyring.gpg",
+    "sha256": "c85e85aa3d1783ffaa649ee8dbbc22af7f87192d304602d37e3018226b394788",
+    "size_bytes": 3_724,
+}
+
 EXPECTED = {
     "wordcraft": {
         "repository": "storytold/wordcraft",
@@ -162,6 +168,9 @@ def main() -> None:
         ):
             fail(f"{app_id}: license paths must be absolute package paths without traversal")
 
+    if manifest.get("brave_apt_keyring") != BRAVE_APT_KEYRING:
+        fail("Brave APT keyring URL, size or SHA-256 differs from the reviewed pin")
+
     openjdk = manifest.get("openjdk")
     if not isinstance(openjdk, dict):
         fail("openjdk must be an object")
@@ -173,7 +182,7 @@ def main() -> None:
 
     print(
         "Manifest structure and reviewed official release pins are valid. "
-        "Downloaded package bytes still require the preparation script's size and SHA-256 checks."
+        "Downloaded app packages and the Brave keyring still require the preparation script's size and SHA-256 checks."
     )
 
 

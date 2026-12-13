@@ -78,20 +78,38 @@ EOF
 
 KEYRING_DESTINATION="$OUTPUT_DIR/brave-browser-archive-keyring.gpg"
 KEYRING_TEMPORARY="$KEYRING_DESTINATION.part.$$"
-KEYRING_URL=https://brave-browser-apt-release.s3.brave.com/brave-browser-archive-keyring.gpg
-rm -f "$KEYRING_DESTINATION" "$KEYRING_TEMPORARY"
-echo "Downloading Brave's official stable APT signing keyring over HTTPS."
-"$CURL" --fail --location --retry 3 --retry-delay 2 \
-    --connect-timeout 20 --max-time 120 \
-    --output "$KEYRING_TEMPORARY" "$KEYRING_URL"
-[ -s "$KEYRING_TEMPORARY" ] || {
-    echo "Brave's official APT keyring download is empty." >&2
-    rm -f "$KEYRING_TEMPORARY"
-    exit 1
-}
-mv "$KEYRING_TEMPORARY" "$KEYRING_DESTINATION"
-keyring_size=$(wc -c < "$KEYRING_DESTINATION" | tr -d ' ')
-keyring_sha=$(sha256sum "$KEYRING_DESTINATION" | awk '{print $1}')
-printf 'STAGED_BRAVE_KEYRING=%s SIZE_BYTES=%s SHA256=%s\n' \
-    "$KEYRING_DESTINATION" "$keyring_size" "$keyring_sha"
-echo "Pinned third-party Debian packages and the downloaded Brave repository keyring are staged in $OUTPUT_DIR. No packages have been installed."
+while IFS="$(printf '\t')" read -r keyring_url expected_sha expected_size; do
+    [ -n "$keyring_url" ] || continue
+    if [ -s "$KEYRING_DESTINATION" ] \
+        && [ "$(wc -c < "$KEYRING_DESTINATION" | tr -d ' ')" = "$expected_size" ] \
+        && printf '%s  %s\n' "$expected_sha" "$KEYRING_DESTINATION" | sha256sum --check --status; then
+        echo "Using verified cached Brave APT keyring."
+    else
+        rm -f "$KEYRING_DESTINATION" "$KEYRING_TEMPORARY"
+        echo "Downloading pinned Brave stable APT signing keyring over HTTPS."
+        "$CURL" --fail --location --retry 3 --retry-delay 2 \
+            --connect-timeout 20 --max-time 120 \
+            --output "$KEYRING_TEMPORARY" "$keyring_url"
+        [ "$(wc -c < "$KEYRING_TEMPORARY" | tr -d ' ')" = "$expected_size" ] || {
+            echo "Brave's APT keyring byte size does not match the reviewed pin." >&2
+            rm -f "$KEYRING_TEMPORARY"
+            exit 1
+        }
+        printf '%s  %s\n' "$expected_sha" "$KEYRING_TEMPORARY" | sha256sum --check
+        mv "$KEYRING_TEMPORARY" "$KEYRING_DESTINATION"
+    fi
+    printf 'STAGED_BRAVE_KEYRING=%s SIZE_BYTES=%s SHA256=%s\n' \
+        "$KEYRING_DESTINATION" "$expected_size" "$expected_sha"
+done <<EOF
+$(python3 - "$MANIFEST" <<'PY'
+import json
+import sys
+
+with open(sys.argv[1], encoding="utf-8") as stream:
+    manifest = json.load(stream)
+keyring = manifest["brave_apt_keyring"]
+print("\t".join(str(keyring[key]) for key in ("url", "sha256", "size_bytes")))
+PY
+)
+EOF
+echo "Pinned third-party Debian packages and Brave's pinned repository keyring are staged in $OUTPUT_DIR. No packages have been installed."

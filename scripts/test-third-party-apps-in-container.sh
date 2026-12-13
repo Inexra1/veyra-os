@@ -28,10 +28,33 @@ DEBIAN_FRONTEND=noninteractive run_logged apt-get install --yes \
     log "FAIL: prepared Brave repository keyring is missing."
     exit 1
 }
+python3 - "$MANIFEST" /packages/brave-browser-archive-keyring.gpg <<'PY' | tee -a "$REPORT"
+import hashlib
+import json
+import pathlib
+import sys
+
+with open(sys.argv[1], encoding="utf-8") as stream:
+    expected = json.load(stream)["brave_apt_keyring"]
+keyring = pathlib.Path(sys.argv[2]).read_bytes()
+actual_sha = hashlib.sha256(keyring).hexdigest()
+if len(keyring) != expected["size_bytes"] or actual_sha != expected["sha256"]:
+    raise SystemExit("Brave APT keyring size or SHA-256 does not match the reviewed pin")
+print(f"BRAVE_REPOSITORY_KEYRING_SIZE={len(keyring)} SHA256={actual_sha}")
+PY
 sh /tmp/configure-brave-apt-source.sh /packages/brave-browser-archive-keyring.gpg
-keyring_sha=$(sha256sum /packages/brave-browser-archive-keyring.gpg | awk '{print $1}')
-log "BRAVE_REPOSITORY_KEYRING_SHA256=$keyring_sha"
 run_logged apt-get update
+log "Retaining upstream license/notice files despite minimal-container dpkg exclusions:"
+for dpkg_config in /etc/dpkg/dpkg.cfg /etc/dpkg/dpkg.cfg.d/*; do
+    [ -f "$dpkg_config" ] || continue
+    if grep -Fq 'path-exclude=/usr/share/doc/*' "$dpkg_config"; then
+        filtered_config="$dpkg_config.veyra-tmp.$$"
+        awk 'index($0, "path-exclude=/usr/share/doc/*") == 0 { print }' \
+            "$dpkg_config" > "$filtered_config"
+        mv "$filtered_config" "$dpkg_config"
+        log "DISABLED_DPKG_DOC_EXCLUSION=$dpkg_config"
+    fi
+done
 DEBIAN_FRONTEND=noninteractive run_logged apt-get install --yes \
     /packages/wordcraft.deb /packages/gridcraft.deb /packages/deckcraft.deb \
     /packages/bluej.deb /packages/brave.deb
@@ -93,7 +116,12 @@ for app in manifest["apps"]:
             available = []
             for root, _, files in os.walk(doc_root):
                 available.extend(os.path.relpath(os.path.join(root, name), doc_root) for name in files)
+            package_files = subprocess.check_output(
+                ["dpkg-deb", "--contents", f"/packages/{app['id']}.deb"], text=True
+            )
+            package_doc_entries = [line.strip() for line in package_files.splitlines() if "/usr/share/doc/" in line]
             print(f"AVAILABLE_LICENSE_FILES={package}:{sorted(available)}")
+            print(f"PACKAGE_DOC_ENTRIES={app['id']}:{package_doc_entries}")
             raise SystemExit(f"{package}: required upstream license/notice file missing: {path}")
         print(f"LICENSE_OR_NOTICE={resolved_path}")
     desktop_path = f"/usr/share/applications/{app['desktop_id']}"
