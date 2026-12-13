@@ -2,7 +2,7 @@
 
 The first installer milestone is deliberately read-only.
 
-The GTK4 `veyra-installer` application reports the boot mode and uses `lsblk --json` to list whole storage devices with their path, size, model, transport, removable/read-only flags, and child partition filesystems and mount points when reported. It does not need administrator privileges to inspect this information.
+The GTK4 `veyra-installer` application reports the boot mode, CPU architecture and installed memory. It uses `lsblk --json` to list whole storage devices with their path, size, model, transport, removable/read-only flags, and child partition filesystems and mount points when reported. These are informational checks, not a claim that a machine meets a final minimum specification. It does not need administrator privileges to inspect this information.
 
 ## Explicitly not implemented
 
