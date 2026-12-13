@@ -39,7 +39,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install --yes \
-            build-essential gcc pkg-config dpkg-dev live-build debootstrap debian-archive-keyring \
+            build-essential gcc pkg-config dpkg-dev live-build debootstrap debian-archive-keyring gnupg \
             squashfs-tools xorriso isolinux syslinux-common grub-pc-bin \
             grub-efi-amd64-bin mtools dosfstools \
             libglib2.0-dev libgtk-4-dev libwayland-dev wayland-protocols \
