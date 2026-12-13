@@ -22,7 +22,7 @@ STAGE="$ROOT/target/package-root"
 OUTPUT="$ROOT/target/veyra-desktop_${VERSION}_${ARCH}.deb"
 rm -rf "$STAGE"
 mkdir -p "$STAGE/DEBIAN" "$STAGE/usr/bin" \
-    "$STAGE/usr/share/applications" "$STAGE/usr/share/veyra" \
+    "$STAGE/usr/share/applications" "$STAGE/usr/share/icons/hicolor/scalable/apps" "$STAGE/usr/share/veyra" \
     "$STAGE/usr/share/doc/veyra-desktop" "$STAGE/etc/xdg/labwc" \
     "$STAGE/etc/greetd" "$STAGE/etc/xdg/mako"
 
@@ -37,6 +37,7 @@ done
 
 install -m 0755 scripts/veyra-session "$STAGE/usr/bin/veyra-session"
 install -m 0644 data/applications/*.desktop "$STAGE/usr/share/applications/"
+install -m 0644 data/icons/hicolor/scalable/apps/org.veyra.Doctor.svg "$STAGE/usr/share/icons/hicolor/scalable/apps/org.veyra.Doctor.svg"
 install -m 0644 config/dock/default.conf "$STAGE/usr/share/veyra/dock-default.conf"
 install -m 0644 config/mako/config "$STAGE/etc/xdg/mako/config"
 install -m 0644 config/labwc/rc.xml config/labwc/menu.xml config/labwc/environment "$STAGE/etc/xdg/labwc/"
