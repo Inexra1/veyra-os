@@ -114,12 +114,10 @@ fn build_dock(application: &Application) {
     if let Some(parent) = pin_path.parent() {
         if let Err(error) = fs::create_dir_all(parent) {
             eprintln!("Veyra Dock: could not create pin directory: {error}");
-        } else if let Some(monitor) = gtk::gio::File::for_path(parent)
-            .monitor_directory(
-                gtk::gio::FileMonitorFlags::WATCH_MOVES,
-                None::<&gtk::gio::Cancellable>,
-            )
-            .ok()
+        } else if let Ok(monitor) = gtk::gio::File::for_path(parent).monitor_directory(
+            gtk::gio::FileMonitorFlags::WATCH_MOVES,
+            None::<&gtk::gio::Cancellable>,
+        )
         {
             let dock_for_pins = dock.clone();
             let pinned_for_events = Rc::clone(&pinned);

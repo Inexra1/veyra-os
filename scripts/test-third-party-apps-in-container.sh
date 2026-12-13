@@ -21,7 +21,7 @@ log ""
 run_logged apt-get update
 DEBIAN_FRONTEND=noninteractive run_logged apt-get install --yes \
     default-jdk gcc pkg-config libglib2.0-dev python3 desktop-file-utils \
-    xvfb xauth dbus-daemon procps util-linux time fonts-dejavu-core \
+    xvfb xauth x11-utils dbus-daemon procps util-linux time fonts-dejavu-core \
     mesa-vulkan-drivers libegl1 libgl1 libgbm1 libgtk-3-0t64 libnss3 libasound2t64
 
 [ -s /packages/brave-browser-archive-keyring.gpg ] || {
@@ -236,39 +236,79 @@ PY
 done
 
 log ""
-log "Brave headless renderer, desktop entry installation and process resource test:"
-brave_output="$REPORT.brave-dom"
+log "Brave GUI startup, local-page render, desktop entry and process resource test:"
+brave_output="$REPORT.brave-gui"
+brave_html=/tmp/veyra-browser-smoke.html
+cat > "$brave_html" <<'HTML'
+<!doctype html>
+<html><head><title>Veyra Browser Smoke</title></head>
+<body><h1>Veyra Browser Smoke</h1><p>ready</p></body></html>
+HTML
 set +e
 runuser -u veyra-app-test -- env \
     HOME="$APP_HOME" XDG_RUNTIME_DIR="$RUNTIME_DIR" \
     GSETTINGS_BACKEND=memory NO_AT_BRIDGE=1 GTK_A11Y=none \
-    dbus-run-session -- /usr/bin/time \
-    -f 'APP=brave elapsed=%E max_rss_kB=%M exit=%x' -o /tmp/veyra-brave-resource.txt \
-    /usr/bin/timeout --signal=TERM --kill-after=4s 45s \
-    brave-browser --headless --no-sandbox --disable-gpu --disable-dev-shm-usage \
-    --no-first-run --disable-extensions \
-    --user-data-dir="$APP_HOME/.local/share/veyra-brave-smoke" \
-    --dump-dom 'data:text/html,<title>Veyra%20Browser%20Smoke</title><p>ready</p>' \
-    >"$brave_output" 2>&1
+    LIBGL_ALWAYS_SOFTWARE=1 GDK_BACKEND=x11 \
+    dbus-run-session -- xvfb-run --auto-servernum bash -c '
+        set -euo pipefail
+        command_name=$1
+        html_file=$2
+        user_data_dir=$3
+        browser_log=$4
+        page_url="file://$html_file"
+        start_ms=$(date +%s%3N)
+        timeout --signal=TERM --kill-after=4s 45s \
+            "$command_name" --no-sandbox --disable-gpu --disable-dev-shm-usage \
+            --no-first-run --disable-extensions --user-data-dir="$user_data_dir" \
+            --app="$page_url" >"$browser_log" 2>&1 &
+        timeout_pid=$!
+        ready_ms=
+        deadline=$((SECONDS + 45))
+        while [ "$SECONDS" -lt "$deadline" ]; do
+            if xwininfo -root -tree 2>/dev/null | grep -Fq "Veyra Browser Smoke"; then
+                ready_ms=$(date +%s%3N)
+                break
+            fi
+            if ! kill -0 "$timeout_pid" 2>/dev/null; then
+                break
+            fi
+            sleep 0.25
+        done
+        if [ -z "$ready_ms" ]; then
+            kill -TERM "$timeout_pid" 2>/dev/null || true
+            pkill -u "$(id -u)" 2>/dev/null || true
+            wait "$timeout_pid" 2>/dev/null || true
+            cat "$browser_log"
+            echo "FAIL: Brave did not create a window titled Veyra Browser Smoke within 45 seconds." >&2
+            exit 1
+        fi
+        pid_list=$(pgrep -u "$(id -u)" -x brave | paste -sd, - || true)
+        if [ -n "$pid_list" ]; then
+            process_rss_kb=0
+            while read -r process_rss; do
+                [ -n "$process_rss" ] && process_rss_kb=$((process_rss_kb + process_rss))
+            done < <(ps -o rss= -p "$pid_list")
+            process_cpu_percent=$(ps -o %cpu= -p "$pid_list" | paste -sd, -)
+        else
+            process_rss_kb=unknown
+            process_cpu_percent=unknown
+        fi
+        startup_ms=$((ready_ms - start_ms))
+        printf "APP=brave window_startup_ms=%s process_tree_RSS_kB=%s process_tree_CPU_percent_by_process=%s\n" \
+            "$startup_ms" "$process_rss_kb" "$process_cpu_percent"
+        kill -TERM "$timeout_pid" 2>/dev/null || true
+        pkill -u "$(id -u)" 2>/dev/null || true
+        wait "$timeout_pid" 2>/dev/null || true
+        cat "$browser_log"
+    ' veyra-brave-smoke brave-browser "$brave_html" \
+    "$APP_HOME/.local/share/veyra-brave-smoke" "$brave_output" \
+    2>&1 | tee -a "$REPORT"
 brave_status=$?
 set -e
-cat "$brave_output" | tee -a "$REPORT"
-cat /tmp/veyra-brave-resource.txt | tee -a "$REPORT"
-if ! grep -q 'Veyra Browser Smoke' "$brave_output"; then
-    log "FAIL: Brave did not render the local smoke-test document (exit=$brave_status)."
-    grep -E 'FATAL:|ERROR:|Veyra Browser Smoke|Command exited' "$brave_output" | tail -n 30 | tee -a "$REPORT" || true
+[ "$brave_status" -eq 0 ] || {
+    log "FAIL: Brave GUI startup/render failed with status $brave_status."
     exit 1
-fi
-if [ "$brave_status" -ne 0 ] && [ "$brave_status" -ne 124 ]; then
-    log "FAIL: Brave renderer exited with unexpected status $brave_status after producing its HTML output."
-    exit 1
-fi
-if [ "$brave_status" -eq 124 ]; then
-    log "BRAVE_RENDER_RESULT=DOM produced before a lingering headless process was terminated by the timeout."
-else
-    log "BRAVE_RENDER_RESULT=DOM produced and headless process exited successfully."
-fi
-
+}
 log ""
 log "Installed Brave APT/keyring side effects (if any):"
 find /etc/apt -maxdepth 4 \( -iname '*brave*' -o -iname '*brave-browser*' \) -print 2>/dev/null | tee -a "$REPORT" || true
