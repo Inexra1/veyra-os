@@ -2,6 +2,7 @@
 resolver = "2"
 members = [
     "crates/veyra-info",
+    "crates/veyra-doctor",
     "crates/veyra-settings-core",
     "crates/veyra-launcher-core",
     "crates/veyra-launcher",
