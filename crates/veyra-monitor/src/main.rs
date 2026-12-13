@@ -83,14 +83,20 @@ struct ProcessInfo {
 }
 
 fn sort_processes(mut processes: Vec<ProcessInfo>, limit: usize) -> Vec<ProcessInfo> {
-    sort_processes(processes, limit)
+    processes.sort_by(|a, b| {
+        b.memory_kib
+            .cmp(&a.memory_kib)
+            .then_with(|| a.pid.cmp(&b.pid))
+    });
+    processes.truncate(limit);
+    processes
 }
 
 fn read_top_processes(limit: usize) -> Vec<ProcessInfo> {
     let Ok(entries) = fs::read_dir("/proc") else {
         return Vec::new();
     };
-    let mut processes = entries
+    let processes = entries
         .flatten()
         .filter_map(|entry| {
             let pid = entry.file_name().to_string_lossy().parse::<u32>().ok()?;
@@ -106,20 +112,10 @@ fn read_top_processes(limit: usize) -> Vec<ProcessInfo> {
                 .and_then(|value| value.split_whitespace().next())
                 .and_then(|value| value.parse::<u64>().ok())
                 .unwrap_or(0);
-            Some(ProcessInfo {
-                pid,
-                name,
-                memory_kib,
-            })
+            Some(ProcessInfo { pid, name, memory_kib })
         })
         .collect::<Vec<_>>();
-    processes.sort_by(|a, b| {
-        b.memory_kib
-            .cmp(&a.memory_kib)
-            .then_with(|| a.pid.cmp(&b.pid))
-    });
-    processes.truncate(limit);
-    processes
+    sort_processes(processes, limit)
 }
 
 fn count_processes() -> usize {
