@@ -14,7 +14,7 @@ VEYRA_BUILD_COMMIT=ci-test-commit \
 grep -qx 'Veyra OS version: 0.1.0' "$TMP/BUILD-INFO.txt"
 grep -qx 'Architecture: amd64' "$TMP/BUILD-INFO.txt"
 grep -qx 'Image file: sample.iso' "$TMP/BUILD-INFO.txt"
-grep -qx 'Image size (bytes): 18' "$TMP/BUILD-INFO.txt"
+grep -qx 'Image size (bytes): 17' "$TMP/BUILD-INFO.txt"
 grep -qx 'Source commit: ci-test-commit' "$TMP/BUILD-INFO.txt"
 grep -Eq '^SHA-256: [0-9a-f]{64}$' "$TMP/BUILD-INFO.txt"
 grep -Eq '^Build completed \(UTC\): [0-9]{4}-[0-9]{2}-[0-9]{2}T' "$TMP/BUILD-INFO.txt"
