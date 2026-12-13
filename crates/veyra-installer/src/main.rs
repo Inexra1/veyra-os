@@ -227,7 +227,8 @@ mod tests {
         assert_eq!(disks[0].path, "/dev/sda");
         assert_eq!(disks[0].mountpoints, "—");
         assert_eq!(disks[0].model, "Example Drive");
-        assert_eq!(disks[0].partitions.len(), 1);\n        assert!(disks[0].partitions[0].contains("ntfs"));\n        assert!(disks[0].partitions[0].contains("/mnt/windows"));
+        assert_eq!(disks[0].partitions.len(), 1);
+        assert!(disks[0].partitions[0].contains("ntfs"));\n        assert!(disks[0].partitions[0].contains("/mnt/windows"));
     }
 
     #[test]
