@@ -1,6 +1,9 @@
 # Veyra graphical desktop runtime for Debian live-build.
 # Keep Wine/Bottles out of the default image; they remain optional additions.
 
+# live-build archive key generation requires GnuPG inside the chroot
+gnupg
+
 # Wayland desktop session
 labwc
 greetd
