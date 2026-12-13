@@ -105,7 +105,11 @@ fn read_top_processes(limit: usize) -> Vec<ProcessInfo> {
             Some(ProcessInfo { pid, name, memory_kib })
         })
         .collect::<Vec<_>>();
-    processes.sort_by(|a, b| b.memory_kib.cmp(&a.memory_kib).then_with(|| a.pid.cmp(&b.pid)));
+    processes.sort_by(|a, b| {
+        b.memory_kib
+            .cmp(&a.memory_kib)
+            .then_with(|| a.pid.cmp(&b.pid))
+    });
     processes.truncate(limit);
     processes
 }
@@ -310,7 +314,10 @@ fn build_window(application: &Application) {
             let name = Label::new(Some(&format!("{}  ({})", process.name, process.pid)));
             name.set_halign(gtk::Align::Start);
             name.set_hexpand(true);
-            let memory = Label::new(Some(&format!("{:.1} MiB", process.memory_kib as f64 / 1024.0)));
+            let memory = Label::new(Some(&format!(
+                "{:.1} MiB",
+                process.memory_kib as f64 / 1024.0
+            )));
             memory.set_halign(gtk::Align::End);
             row.append(&name);
             row.append(&memory);
@@ -370,7 +377,9 @@ fn confirm_power_action(parent: &ApplicationWindow, action: &'static str, prompt
 
 #[cfg(test)]
 mod tests {
-    use super::{cpu_counters, cpu_usage, format_uptime, memory_values, read_top_processes, ProcessInfo};
+    use super::{
+        cpu_counters, cpu_usage, format_uptime, memory_values, read_top_processes, ProcessInfo,
+    };
 
     #[test]
     fn cpu_counters_read_total_and_idle() {
@@ -393,8 +402,16 @@ mod tests {
     #[test]
     fn process_sorting_prefers_highest_memory() {
         let mut sample = vec![
-            ProcessInfo { pid: 22, name: "small".to_owned(), memory_kib: 100 },
-            ProcessInfo { pid: 11, name: "large".to_owned(), memory_kib: 900 },
+            ProcessInfo {
+                pid: 22,
+                name: "small".to_owned(),
+                memory_kib: 100,
+            },
+            ProcessInfo {
+                pid: 11,
+                name: "large".to_owned(),
+                memory_kib: 900,
+            },
         ];
         sample.sort_by(|a, b| b.memory_kib.cmp(&a.memory_kib));
         assert_eq!(sample[0].name, "large");
