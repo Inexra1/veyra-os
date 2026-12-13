@@ -397,7 +397,10 @@ fn build_window(app: &Application) {
                     "{}  ·  {}  ·  partition table: {}{}{}",
                     disk.path, disk.size, disk.partition_table, removable, read_only
                 );
-                let identity = format!("Hardware identity: serial {} · WWN {}", disk.serial, disk.wwn);
+                let identity = format!(
+                    "Hardware identity: serial {} · WWN {}",
+                    disk.serial, disk.wwn
+                );
                 let model = if disk.model == "—" {
                     String::new()
                 } else {
