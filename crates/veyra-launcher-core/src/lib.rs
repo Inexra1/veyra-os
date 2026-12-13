@@ -9,6 +9,7 @@ use std::ptr::NonNull;
 unsafe extern "C" {
     fn veyra_app_catalog_new() -> *mut c_void;
     fn veyra_app_catalog_free(catalog: *mut c_void);
+    fn veyra_app_catalog_refresh(catalog: *mut c_void);
     fn veyra_app_catalog_count(catalog: *const c_void) -> usize;
     fn veyra_app_catalog_id_at(catalog: *const c_void, index: usize) -> *const c_char;
     fn veyra_app_catalog_name_at(catalog: *const c_void, index: usize) -> *const c_char;
@@ -35,6 +36,12 @@ impl AppCatalog {
         // SAFETY: the C constructor returns either a valid owned pointer or null.
         let native = unsafe { veyra_app_catalog_new() };
         NonNull::new(native).map(|native| Self { native })
+    }
+
+    /// Refresh the catalog after applications are installed or removed.
+    pub fn refresh(&mut self) {
+        // SAFETY: native is uniquely owned by this catalog and remains valid.
+        unsafe { veyra_app_catalog_refresh(self.native.as_ptr()) };
     }
 
     /// Copy the current catalog into Rust-owned values.
