@@ -4,7 +4,9 @@ The installer preview is deliberately read-only.
 
 The GTK4 `veyra-installer` application reports boot mode, CPU architecture and installed memory. It uses `lsblk --json` to list whole storage devices with their path, size, model, transport, removable/read-only flags, and child partition filesystems and mount points when reported. Partition rows receive cautious informational labels for EFI System Partitions, likely Windows-related partitions, encrypted containers, swap, mounted partitions and unknown layouts.
 
-Windows-related labels are heuristics based on available filesystem or partition-type metadata. They are not proof of a Windows installation. Mounted partitions are explicitly marked for review. Unknown partitions are never treated as empty or safe to use. The display is an inventory aid, not a recommendation to modify any disk.
+Each disk also receives review notes. These flag removable or read-only devices, mounted partitions, EFI System Partitions, possible Windows/data partitions, encrypted storage and unknown partition metadata. Every disk is explicitly marked as review-only: the application never labels a disk or partition safe for installation.
+
+Windows-related labels are heuristics based on available filesystem or partition-type metadata. They are not proof of a Windows installation. Unknown partitions are never treated as empty or safe to use. The display is an inventory and caution report, not a recommendation to modify any disk.
 
 The preview does not require administrator privileges to inspect this information.
 
