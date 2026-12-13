@@ -1,0 +1,180 @@
+use gtk::prelude::*;
+use gtk::{Application, ApplicationWindow, Box as GtkBox, Label, ListBox, ListBoxRow, Orientation, ScrolledWindow};
+use serde_json::Value;
+use std::process::Command;
+
+const APP_ID: &str = "org.veyra.Installer";
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Disk {
+    name: String,
+    path: String,
+    size: String,
+    model: String,
+    transport: String,
+    removable: bool,
+    read_only: bool,
+    filesystem: String,
+    mountpoints: String,
+}
+
+fn format_bytes(bytes: u64) -> String {
+    const UNITS: [&str; 4] = ["B", "KB", "GB", "TB"];
+    let mut value = bytes as f64;
+    let mut unit = 0;
+    while value >= 1000.0 && unit < UNITS.len() - 1 {
+        value /= 1000.0;
+        unit += 1;
+    }
+    if unit == 0 { format!("{} B", bytes) } else { format!("{value:.1} {}", UNITS[unit]) }
+}
+
+fn optional_text(value: Option<&Value>) -> String {
+    value.and_then(Value::as_str).unwrap_or("—").to_owned()
+}
+
+fn parse_disks(contents: &str) -> Result<Vec<Disk>, String> {
+    let root: Value = serde_json::from_str(contents).map_err(|error| error.to_string())?;
+    let devices = root.get("blockdevices").and_then(Value::as_array)
+        .ok_or_else(|| "lsblk output has no blockdevices array".to_owned())?;
+    let mut disks = Vec::new();
+    for device in devices {
+        if device.get("type").and_then(Value::as_str) != Some("disk") {
+            continue;
+        }
+        let bytes = device.get("size").and_then(Value::as_u64).unwrap_or(0);
+        let mountpoints = device.get("mountpoints").and_then(Value::as_array)
+            .map(|items| items.iter().filter_map(Value::as_str).collect::<Vec<_>>().join(", "))
+            .filter(|value| !value.is_empty()).unwrap_or_else(|| "—".to_owned());
+        disks.push(Disk {
+            name: optional_text(device.get("name")),
+            path: optional_text(device.get("path")),
+            size: format_bytes(bytes),
+            model: optional_text(device.get("model")),
+            transport: optional_text(device.get("tran")),
+            removable: device.get("rm").and_then(Value::as_bool).unwrap_or(false),
+            read_only: device.get("ro").and_then(Value::as_bool).unwrap_or(false),
+            filesystem: optional_text(device.get("fstype")),
+            mountpoints,
+        });
+    }
+    Ok(disks)
+}
+
+fn read_disks() -> Result<Vec<Disk>, String> {
+    let output = Command::new("lsblk")
+        .args(["--json", "--bytes", "--output", "NAME,PATH,SIZE,TYPE,MODEL,TRAN,RM,RO,FSTYPE,MOUNTPOINTS"])
+        .output().map_err(|error| format!("Could not run lsblk: {error}"))?;
+    if !output.status.success() {
+        return Err("lsblk could not inspect storage devices.".to_owned());
+    }
+    parse_disks(&String::from_utf8_lossy(&output.stdout))
+}
+
+fn boot_mode() -> &'static str {
+    if std::path::Path::new("/sys/firmware/efi").exists() { "UEFI" } else { "Legacy BIOS (or UEFI details unavailable)" }
+}
+
+fn main() {
+    let app = Application::builder().application_id(APP_ID).build();
+    app.connect_activate(build_window);
+    app.run();
+}
+
+fn build_window(app: &Application) {
+    let window = ApplicationWindow::builder()
+        .application(app)
+        .title("Veyra Installer")
+        .default_width(720)
+        .default_height(620)
+        .build();
+    let page = GtkBox::new(Orientation::Vertical, 14);
+    page.set_margin_top(24);
+    page.set_margin_bottom(24);
+    page.set_margin_start(26);
+    page.set_margin_end(26);
+
+    let title = Label::new(Some("Prepare to install Veyra"));
+    title.add_css_class("title-1");
+    title.set_halign(gtk::Align::Start);
+    page.append(&title);
+
+    let intro = Label::new(Some("This preview checks your computer and lists storage devices. It does not install, partition, format, or change your disks."));
+    intro.set_wrap(true);
+    intro.set_halign(gtk::Align::Start);
+    page.append(&intro);
+
+    let boot = Label::new(Some(&format!("Boot mode: {}", boot_mode())));
+    boot.set_halign(gtk::Align::Start);
+    page.append(&boot);
+
+    let disk_title = Label::new(Some("Detected storage devices"));
+    disk_title.add_css_class("title-2");
+    disk_title.set_halign(gtk::Align::Start);
+    page.append(&disk_title);
+
+    let list = ListBox::new();
+    list.set_selection_mode(gtk::SelectionMode::None);
+    match read_disks() {
+        Ok(disks) if disks.is_empty() => append_row(&list, "No physical disks were reported by lsblk."),
+        Ok(disks) => for disk in disks {
+            let removable = if disk.removable { " · removable" } else { "" };
+            let read_only = if disk.read_only { " · read-only" } else { "" };
+            let detail = format!("{}  ·  {}{}{}", disk.path, disk.size, removable, read_only);
+            let model = if disk.model == "—" { String::new() } else { format!(" · {}", disk.model) };
+            let transport = if disk.transport == "—" { String::new() } else { format!(" · {}", disk.transport) };
+            append_row(&list, &format!("{}{}{}\n{}\nMounted: {} · Filesystem: {}", disk.name, model, transport, detail, disk.mountpoints, disk.filesystem));
+        },
+        Err(error) => append_row(&list, &format!("Storage scan unavailable: {error}")),
+    }
+    let scroll = ScrolledWindow::builder().vexpand(true).child(&list).build();
+    page.append(&scroll);
+
+    let warning = Label::new(Some("Installation is not available yet. Disk selection, partition planning, Windows-preserving dual-boot checks, and a recoverable install process must be implemented and tested before this tool can make changes."));
+    warning.set_wrap(true);
+    warning.set_halign(gtk::Align::Start);
+    warning.add_css_class("warning");
+    page.append(&warning);
+
+    window.set_child(Some(&page));
+    window.present();
+}
+
+fn append_row(list: &ListBox, text: &str) {
+    let row = ListBoxRow::new();
+    let label = Label::new(Some(text));
+    label.set_wrap(true);
+    label.set_halign(gtk::Align::Start);
+    label.set_margin_top(10);
+    label.set_margin_bottom(10);
+    label.set_margin_start(12);
+    label.set_margin_end(12);
+    row.set_child(Some(&label));
+    list.append(&row);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{format_bytes, parse_disks};
+
+    #[test]
+    fn parses_only_whole_disks_and_preserves_mountpoints() {
+        let sample = r#"{"blockdevices":[{"name":"sda","path":"/dev/sda","size":500107862016,"type":"disk","model":"Example Drive","tran":"sata","rm":false,"ro":false,"fstype":null,"mountpoints":[null]},{"name":"sda1","path":"/dev/sda1","size":1000000,"type":"part","model":null,"tran":null,"rm":false,"ro":false,"fstype":"ntfs","mountpoints":["/mnt/windows"]}]}"#;
+        let disks = parse_disks(sample).unwrap();
+        assert_eq!(disks.len(), 1);
+        assert_eq!(disks[0].path, "/dev/sda");
+        assert_eq!(disks[0].mountpoints, "—");
+        assert_eq!(disks[0].model, "Example Drive");
+    }
+
+    #[test]
+    fn rejects_invalid_lsblk_json() {
+        assert!(parse_disks("not json").is_err());
+    }
+
+    #[test]
+    fn formats_disk_sizes() {
+        assert_eq!(format_bytes(500_000_000_000), "500.0 GB");
+        assert_eq!(format_bytes(512), "512 B");
+    }
+}
