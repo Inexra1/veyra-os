@@ -654,6 +654,34 @@ mod tests {
         assert!(assessment.summary.contains("exclude this disk"));
     }
     #[test]
+    fn structured_assessment_counts_each_partition_risk_category() {
+        let disk = json!({
+            "pttype": "gpt",
+            "rm": true,
+            "ro": true,
+            "children": [
+                {"fstype": "vfat", "parttype": "c12a7328-f81f-11d2-ba4b-00a0c93ec93b", "mountpoints": [null]},
+                {"fstype": "ntfs", "mountpoints": [null]},
+                {"fstype": "crypto_LUKS", "mountpoints": [null]},
+                {"fstype": "swap", "mountpoints": [null]},
+                {"fstype": "ext4", "mountpoints": ["/data"]},
+                {"fstype": null, "mountpoints": [null]}
+            ]
+        });
+        let assessment = assess_storage_device(&disk);
+        assert_eq!(assessment.partition_count, 6);
+        assert_eq!(assessment.efi_partition_count, 1);
+        assert_eq!(assessment.windows_heuristic_count, 1);
+        assert_eq!(assessment.encrypted_partition_count, 1);
+        assert_eq!(assessment.swap_partition_count, 1);
+        assert_eq!(assessment.mounted_partition_count, 1);
+        assert_eq!(assessment.unknown_partition_count, 1);
+        assert_eq!(assessment.partition_table, "gpt");
+        assert!(assessment.removable);
+        assert!(assessment.read_only);
+    }
+
+    #[test]
     fn empty_storage_inventory_is_not_an_install_recommendation() {
         let disk = json!({"children": []});
         let assessment = assess_storage_device(&disk);
