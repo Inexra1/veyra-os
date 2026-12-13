@@ -26,6 +26,7 @@ jobs:
           sh scripts/check-greetd-config.sh
           sh scripts/check-shell-apps.sh
           sh -n scripts/veyra-session
+          sh -n packaging/build-deb.sh
           sh scripts/test-veyra-session.sh
 
       - name: Install desktop development dependencies
@@ -62,3 +63,9 @@ jobs:
 
       - name: Build workspace
         run: cargo build --workspace
+
+      - name: Build Debian package
+        run: |
+          sh packaging/build-deb.sh
+          dpkg-deb --info target/veyra-desktop_0.1.0_amd64.deb
+          dpkg-deb --contents target/veyra-desktop_0.1.0_amd64.deb
