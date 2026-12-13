@@ -5,9 +5,7 @@ use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::mpsc;
 use std::time::Duration;
-use veyra_appearance::{
-    load_settings, spawn_status_monitor, watch_settings, DesktopSettings,
-};
+use veyra_appearance::{load_settings, spawn_status_monitor, watch_settings, DesktopSettings};
 use veyra_launcher_core::{application_name_for_id, AppCatalog};
 use veyra_shell::{
     activate_workspace, command_available, configure_panel, launch, launch_with_args,

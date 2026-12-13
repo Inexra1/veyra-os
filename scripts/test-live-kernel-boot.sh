@@ -42,8 +42,13 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 
 mkdir "$work/live"
-xorriso -abort_on FAILURE -osirrox on -indev "$iso" \
-    -extract /live "$work/live" >/dev/null 2>&1
+xorriso_extract_log="$artifact_dir/VEYRA-QEMU-iso-extraction.log"
+echo "Extracting live kernel/initramfs from $iso with xorriso."
+if ! xorriso -abort_on FAILURE -osirrox on -indev "$iso" \
+    -extract /live "$work/live" >"$xorriso_extract_log" 2>&1; then
+    cat "$xorriso_extract_log" >&2
+    exit 1
+fi
 
 set -- "$work"/live/vmlinuz*
 kernel=$1
@@ -54,7 +59,9 @@ initrd=$1
 
 # Requested QEMU test profile: 4 GiB RAM; two cores/four logical CPUs; a
 # disposable 32 GiB disk and read-only live ISO each capped at 50,000,000 B/s.
-# TCG does not enforce a 1.9 GHz ceiling or emulate DDR3L timings/voltage.
+# TCG does not enforce a 1.9 GHz ceiling or emulate physical RAM properties.
+echo "QEMU profile: RAM=4096MiB sockets=1 cores=2 threads=2 disk=32GiB per-drive-I/O-cap=50000000B/s accel=tcg"
+echo "QEMU CPU frequency ceiling=not enforced; physical DDR3L frequency/voltage/timings=not emulated."
 disk_image="$work/veyra-test-disk.qcow2"
 qemu-img create -q -f qcow2 "$disk_image" 32G
 serial_log="$work/serial.log"
@@ -84,6 +91,7 @@ qemu-system-x86_64 \
     -device virtio-net-pci,netdev=net0 \
     >"$work/qemu.stderr" 2>&1 &
 qemu_pid=$!
+echo "Started QEMU process pid=$qemu_pid; waiting for guest graphical-session readiness."
 qemu_is_running() {
     state=$(ps -p "$qemu_pid" -o stat= 2>/dev/null | awk 'NR == 1 { print $1 }')
     [ -n "$state" ] || return 1

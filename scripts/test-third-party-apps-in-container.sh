@@ -254,14 +254,20 @@ brave_status=$?
 set -e
 cat "$brave_output" | tee -a "$REPORT"
 cat /tmp/veyra-brave-resource.txt | tee -a "$REPORT"
-[ "$brave_status" -eq 0 ] || {
-    log "FAIL: Brave headless render returned $brave_status."
+if ! grep -q 'Veyra Browser Smoke' "$brave_output"; then
+    log "FAIL: Brave did not render the local smoke-test document (exit=$brave_status)."
+    grep -E 'FATAL:|ERROR:|Veyra Browser Smoke|Command exited' "$brave_output" | tail -n 30 | tee -a "$REPORT" || true
     exit 1
-}
-grep -q 'Veyra Browser Smoke' "$brave_output" || {
-    log "FAIL: Brave did not render the local smoke-test document."
+fi
+if [ "$brave_status" -ne 0 ] && [ "$brave_status" -ne 124 ]; then
+    log "FAIL: Brave renderer exited with unexpected status $brave_status after producing its HTML output."
     exit 1
-}
+fi
+if [ "$brave_status" -eq 124 ]; then
+    log "BRAVE_RENDER_RESULT=DOM produced before a lingering headless process was terminated by the timeout."
+else
+    log "BRAVE_RENDER_RESULT=DOM produced and headless process exited successfully."
+fi
 
 log ""
 log "Installed Brave APT/keyring side effects (if any):"
