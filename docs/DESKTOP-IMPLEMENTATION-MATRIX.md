@@ -3,16 +3,16 @@
 This matrix maps [`MAC_DESKTOP_PLAN.md`](MAC_DESKTOP_PLAN.md) to the active
 branch. It is an implementation map, not a completion statement. Rust CI,
 package construction and the direct-kernel graphical QEMU session have passed
-in runs 49163314494 and 49163314490. Firmware, interactive and hardware
+in runs 49164813905 and 49164813915. Firmware, interactive and hardware
 acceptance work remains tracked below.
 
 ## Foundations retained (plan decision / explicit non-goal)
 
 | Plan requirement | Active implementation | Dependency / test | Status |
 | --- | --- | --- | --- |
-| Debian 13 Trixie, systemd, greetd and Debian kernel | Existing live-build scripts, package lists and greetd hooks remain the base | `scripts/check-live-build-config.sh`; dependency-resolution job; real ISO workflow | Build and direct-kernel graphical session passed in runs 49163314494 and 49163314490; firmware boot pending |
+| Debian 13 Trixie, systemd, greetd and Debian kernel | Existing live-build scripts, package lists and greetd hooks remain the base | `scripts/check-live-build-config.sh`; dependency-resolution job; real ISO workflow | Build and direct-kernel graphical session passed in runs 49164813905 and 49164813915; firmware boot pending |
 | labwc as initial Wayland compositor | `config/labwc/*`, `scripts/veyra-session` | `scripts/check-labwc-config.sh`, `scripts/test-veyra-session.sh`, live session | Configuration checks and QEMU live session passed; interactive window-management behavior pending |
-| Rust/GTK4 applications, launcher, settings, monitor and doctor | Existing workspace plus `veyra-appearance` shared integration | `cargo fmt`, Clippy, workspace tests/build and Debian package job | Passed in Rust CI run 49163314494, including monitor filter/sort tests; monitor UI interaction still needs manual acceptance |
+| Rust/GTK4 applications, launcher, settings, monitor and doctor | Existing workspace plus `veyra-appearance` shared integration | `cargo fmt`, Clippy, workspace tests/build and Debian package job | Passed in Rust CI run 49164813905, including monitor filter/sort tests; monitor UI interaction still needs manual acceptance |
 | Foot, PCManFM and Mako remain; no heavy compositor replacement | Existing package list and session configuration | package/config checks and live session | Preserved; hardware/session validation pending |
 | No copied Apple or third-party brand assets, fake global menu, or mandatory effects | Veyra geometric mark and typed color tokens; no global-menu claims; no blur/continuous animation | docs, source review, package asset checks | Policy reflected in source; visual review pending |
 
@@ -60,15 +60,15 @@ acceptance work remains tracked below.
 | Requirement | Mapping | Verification / status |
 | --- | --- | --- |
 | Avoid UI-thread waits and high-frequency polling | System snapshots run on a low-frequency worker; workspace/toplevel monitors are event-driven; GTK timers drain local channels | Rust review/tests; live CPU report | Source implemented; measurements pending |
-| Measure idle guest and host separately after settling | QEMU guest reporter waits two minutes; host QEMU RSS/CPU sampled independently; framebuffer checked | `scripts/test-live-kernel-boot.sh`, `scripts/veyra-qemu-graphical-test` | Passed in ISO/QEMU run 49163314490; latest baseline values and QEMU limitations are recorded in `ROADMAP.md` |
-| Exercise optional app package dependencies and resources | Pinned package manifest, clean Debian 13 dependency install, OpenJDK and GIO discovery/launch, Xvfb smoke, GNU-time RSS reports | `scripts/test-third-party-apps.sh` and CI artifact | Passed in Rust/optional-app CI run 49163314494; interactive app workflows remain pending |
-| Fix report/timeout failures before claiming QEMU success | Failure context and QEMU session logs are uploaded; direct-kernel test has a bounded timeout | ISO workflow | The direct-kernel graphical QEMU check passed in run 49163314490; full firmware boot remains a separate test |
+| Measure idle guest and host separately after settling | QEMU guest reporter waits two minutes; host QEMU RSS/CPU sampled independently; framebuffer checked | `scripts/test-live-kernel-boot.sh`, `scripts/veyra-qemu-graphical-test` | Passed in ISO/QEMU run 49164813915; latest baseline values and QEMU limitations are recorded in `ROADMAP.md` |
+| Exercise optional app package dependencies and resources | Pinned package manifest, clean Debian 13 dependency install, OpenJDK and GIO discovery/launch, Xvfb smoke, GNU-time RSS reports | `scripts/test-third-party-apps.sh` and CI artifact | Passed in Rust/optional-app CI run 49164813905; interactive app workflows remain pending |
+| Fix report/timeout failures before claiming QEMU success | Failure context and QEMU session logs are uploaded; direct-kernel test has a bounded timeout | ISO workflow | The direct-kernel graphical QEMU check passed in run 49164813915; full firmware boot remains a separate test |
 
 ## Phase F — release validation
 
 | Requirement | Mapping | Status |
 | --- | --- | --- |
-| Real build/package, ISO contents and graphical session | CI build plus `scripts/verify-live-image.sh` and `scripts/test-live-kernel-boot.sh`; preserve artifacts | Rust/package CI and ISO structure plus direct-kernel graphical QEMU test passed (runs 49163314494 and 49163314490); full firmware startup and interactive acceptance remain pending |
+| Real build/package, ISO contents and graphical session | CI build plus `scripts/verify-live-image.sh` and `scripts/test-live-kernel-boot.sh`; preserve artifacts | Rust/package CI and ISO structure plus direct-kernel graphical QEMU test passed (runs 49164813905 and 49164813915); full firmware startup and interactive acceptance remain pending |
 | Full ISO BIOS and UEFI bootloader paths | Manual VM tests separate from direct kernel test | Pending |
 | Visual/interactive input, multi-resolution screenshots, keyboard-only and accessibility review | `config/live-build/LIVE-IMAGE-VALIDATION.md` and shell docs | Pending |
 | Physical Wi-Fi/audio/Bluetooth/suspend/battery/scaling | Hardware test matrix | Pending |
@@ -88,5 +88,5 @@ The optional-app SHA-256 values were taken from official GitHub release-asset
 metadata and are checked after download. Detached OpenPGP signature validation
 is not implemented. No optional package is currently embedded in the minimal
 live ISO. Package download, installation, dependency checks and smoke launches
-passed in optional-app CI run 49163314494. Full BlueJ project workflows and
+passed in optional-app CI run 49164813905. Full BlueJ project workflows and
 other interactive app acceptance remain manual and pending.

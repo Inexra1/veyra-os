@@ -89,7 +89,7 @@ verified in a running session before they are offered.
 ## Remaining acceptance gates
 
 Rust formatting, Clippy, tests, Debian package construction and a direct-kernel
-live-session graphical QEMU run passed in CI runs 49163314494 and 49163314490.
+live-session graphical QEMU run passed in CI runs 49164813905 and 49164813915.
 The QEMU run verified panel/dock startup and a nonblank frame. Separate review
 must still test low and common resolutions, contrast, scaling, keyboard-only
 navigation, actual network/audio settings launches, Mako actions, pinned-app
