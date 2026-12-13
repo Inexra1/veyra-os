@@ -10,7 +10,7 @@ if [ "$#" -ne 1 ] || [ ! -s "$1" ]; then
 fi
 
 iso=$(realpath "$1")
-for tool in xorriso qemu-system-x86_64 timeout; do
+for tool in xorriso qemu-system-x86_64 qemu-img timeout; do
     command -v "$tool" >/dev/null 2>&1 || {
         echo "Required tool not found: $tool" >&2
         exit 2
@@ -39,12 +39,18 @@ set -- "$work"/live/initrd.img*
 initrd=$1
 [ -s "$initrd" ] || { echo "Live initramfs not found in ISO" >&2; exit 1; }
 
+# A disposable 32 GiB virtual disk is attached to exercise disk discovery.
+# QEMU applies a combined read/write throughput ceiling of 50,000,000 B/s.
+disk_image="$work/veyra-test-disk.qcow2"
+qemu-img create -q -f qcow2 "$disk_image" 32G
+
 serial_log="$work/serial.log"
 qemu-system-x86_64 \
     -machine q35,accel=tcg \
     -cpu max \
-    -m 3072 \
-    -smp 2 \
+    -m 4096 \
+    -smp 4,sockets=1,cores=2,threads=2 \
+    -drive "file=$disk_image,if=virtio,format=qcow2,cache=none,bps=50000000" \
     -kernel "$kernel" \
     -initrd "$initrd" \
     -append "boot=live components console=ttyS0,115200n8 systemd.show_status=1 loglevel=4" \
