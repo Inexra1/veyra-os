@@ -1,0 +1,10 @@
+[package]
+name = "veyra-doctor"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[[bin]]
+name = "veyra-doctor"
+path = "src/main.rs"
