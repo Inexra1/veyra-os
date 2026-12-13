@@ -33,6 +33,9 @@ fonts-dejavu-core
 fonts-noto-core
 xdg-user-dirs
 
+# Storage inventory for installer preflight
+util-linux
+
 # Live environment support
 live-boot
 live-config
