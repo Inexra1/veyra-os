@@ -17,14 +17,16 @@ sudo sh scripts/build-live-image.sh
 The script creates its working tree under `target/live-build`, copies the
 Veyra application package and greetd hook into the live-build tree, configures
 Debian live-build to use the moving `stable` suite, explicitly selects Debian
-mode and Debian package mirrors, ignores host-level live-build defaults, installs the Debian `linux-image-amd64` metapackage through the normal package
-list, and disables live-build's separate kernel autodetection stage. This avoids
-its broken `Contents-amd64.gz` lookup without omitting the boot kernel, then
-invokes `lb build`. The package is deliberately not placed in `packages.chroot`: live-build builds a temporary signed local APT repository for that directory, which triggers interactive GnuPG key generation and fails in headless CI. Instead, a normal chroot hook installs the staged `.deb` directly with APT after the base package list is installed. This matters when building on Ubuntu-based CI runners:
+mode and Debian package mirrors, ignores host-level live-build defaults, uses live-build's dedicated kernel stage with the Debian `linux-image` package
+stub and explicit `amd64` flavour. This makes live-build install the
+`linux-image-amd64` metapackage and stage the resulting kernel and initramfs in
+the locations expected by the ISO bootloader. The kernel metapackage is therefore
+intentionally absent from the general package list, avoiding two competing
+kernel installation paths. The script then invokes `lb build`. The package is deliberately not placed in `packages.chroot`: live-build builds a temporary signed local APT repository for that directory, which triggers interactive GnuPG key generation and fails in headless CI. Instead, a normal chroot hook installs the staged `.deb` directly with APT after the base package list is installed. This matters when building on Ubuntu-based CI runners:
 their system defaults must not redirect a Debian image build to Ubuntu.
 The live-build configuration explicitly sets `--initramfs live-boot` and `--initsystem systemd`; this makes live-build generate its backend package list with `live-config-systemd` instead of inheriting its default init-system choice. The package list also selects `systemd-sysv`. A chroot APT preference rejects the SysV backend and SysV init packages as a second guard. The CI dependency preflight applies the same preference before resolving the complete runtime package set, so this backend choice is checked before the expensive ISO build. The image is configured for the Debian live user `user` and enables greetd to
 start the Veyra Wayland session automatically. If that session exits, greetd
-falls back to the text greeter. The Debian installer is deliberately disabled using the `false` value, which is accepted by the Ubuntu 24.04 live-build version used in CI (3.0~a57) as well as newer Debian live-build releases; `none` is not accepted by that CI version. This prototype so the first image cannot be mistaken for a tested installer.
+falls back to the text greeter. The Debian installer is deliberately disabled using the `false` value, which is accepted by the Ubuntu 24.04 live-build version used in CI (3.0~a57) as well as newer Debian live-build releases; `none` is not accepted by that CI version. This is still a prototype, so the first image cannot be mistaken for a tested installer.
 The ISO output remains inside that build directory.
 
 A GitHub Actions workflow named **Build Veyra live ISO** is available under
