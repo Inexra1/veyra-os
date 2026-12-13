@@ -29,6 +29,7 @@ jobs:
           sh -n scripts/veyra-session
           sh -n packaging/build-deb.sh
           sh scripts/test-veyra-session.sh
+          sh scripts/test-image-manifest.sh
 
       - name: Install desktop development dependencies
         run: |
