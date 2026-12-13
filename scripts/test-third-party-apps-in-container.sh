@@ -85,9 +85,17 @@ for app in manifest["apps"]:
     print(f"Depends: {depends or '(none)'}")
     print(f"Recommends: {recommends or '(none)'}")
     for path in app["license_files"]:
-        if not os.path.isfile(path):
+        resolved_path = path
+        if not os.path.isfile(resolved_path) and os.path.isfile(path + ".gz"):
+            resolved_path = path + ".gz"
+        if not os.path.isfile(resolved_path):
+            doc_root = os.path.dirname(path)
+            available = []
+            for root, _, files in os.walk(doc_root):
+                available.extend(os.path.relpath(os.path.join(root, name), doc_root) for name in files)
+            print(f"AVAILABLE_LICENSE_FILES={package}:{sorted(available)}")
             raise SystemExit(f"{package}: required upstream license/notice file missing: {path}")
-        print(f"LICENSE_OR_NOTICE={path}")
+        print(f"LICENSE_OR_NOTICE={resolved_path}")
     desktop_path = f"/usr/share/applications/{app['desktop_id']}"
     if not os.path.isfile(desktop_path):
         raise SystemExit(f"{package}: desktop entry missing: {desktop_path}")

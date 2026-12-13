@@ -319,7 +319,7 @@ mod tests {
         assert!(settings.hover_transition_enabled());
         let reduced_motion_settings = DesktopSettings {
             reduce_motion: true,
-            ..settings.clone()
+            ..settings
         };
 
         let effective = reduced_motion_settings.effective();

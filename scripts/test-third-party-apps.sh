@@ -27,6 +27,13 @@ docker run --rm --pull=always \
 status=$?
 set -e
 if [ "$status" -ne 0 ]; then
+    keyring="$PACKAGE_DIR/brave-browser-archive-keyring.gpg"
+    if [ -s "$keyring" ]; then
+        keyring_size=$(wc -c < "$keyring" | tr -d ' ')
+        keyring_sha=$(sha256sum "$keyring" | awk '{print $1}')
+        printf 'BRAVE_KEYRING_FAILURE_CONTEXT SIZE_BYTES=%s SHA256=%s\n' \
+            "$keyring_size" "$keyring_sha" >&2
+    fi
     echo "Optional-app integration failed (status $status); diagnostics retained at $REPORT_DIR." >&2
     exit "$status"
 fi
