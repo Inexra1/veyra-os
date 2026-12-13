@@ -58,6 +58,7 @@ lb config \
     --security false \
     --apt-recommends false \
     --apt-indices false \
+    --firmware-chroot false \
     --keyring-packages "debian-archive-keyring" \
     --architectures amd64 \
     --linux-packages linux-image \

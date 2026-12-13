@@ -17,7 +17,7 @@ sudo sh scripts/build-live-image.sh
 The script creates its working tree under `target/live-build`, copies the
 Veyra application package and greetd hook into the live-build tree, configures
 Debian live-build to use the moving `stable` suite, explicitly selects Debian
-mode and Debian package mirrors, ignores host-level live-build defaults, disables the optional generic APT Contents index (the Ubuntu-packaged live-build otherwise requests it from a suite-root URL that Debian does not publish), and uses live-build's dedicated kernel stage with the Debian `linux-image` package
+mode and Debian package mirrors, ignores host-level live-build defaults, disables the optional generic APT Contents index and automatic firmware discovery (Ubuntu's packaged live-build 3.0~a57 requests a suite-root Contents URL that Debian does not publish). Instead, the image explicitly installs the firmware metapackage plus common Intel, Intel Wi-Fi, and Realtek firmware packages, and uses live-build's dedicated kernel stage with the Debian `linux-image` package
 stub and explicit `amd64` flavour. This makes live-build install the
 `linux-image-amd64` metapackage and stage the resulting kernel and initramfs in
 the locations expected by the ISO bootloader. The kernel metapackage is therefore
