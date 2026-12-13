@@ -64,6 +64,9 @@ struct Disk {
     path: String,
     size: String,
     model: String,
+    serial: String,
+    wwn: String,
+    partition_table: String,
     transport: String,
     removable: bool,
     read_only: bool,
@@ -156,6 +159,9 @@ fn parse_disks(contents: &str) -> Result<Vec<Disk>, String> {
             path: optional_text(device.get("path")),
             size: format_bytes(bytes),
             model: optional_text(device.get("model")),
+            serial: optional_text(device.get("serial")),
+            wwn: optional_text(device.get("wwn")),
+            partition_table: optional_text(device.get("pttype")),
             transport: optional_text(device.get("tran")),
             removable: device.get("rm").and_then(Value::as_bool).unwrap_or(false),
             read_only: device.get("ro").and_then(Value::as_bool).unwrap_or(false),
@@ -310,7 +316,7 @@ fn read_disks() -> Result<Vec<Disk>, String> {
             "--bytes",
             "--tree",
             "--output",
-            "NAME,PATH,SIZE,TYPE,MODEL,TRAN,RM,RO,FSTYPE,PARTTYPE,MOUNTPOINTS",
+            "NAME,PATH,SIZE,TYPE,MODEL,SERIAL,WWN,PTTYPE,TRAN,RM,RO,FSTYPE,PARTTYPE,MOUNTPOINTS",
         ])
         .output()
         .map_err(|error| format!("Could not run lsblk: {error}"))?;
@@ -387,7 +393,11 @@ fn build_window(app: &Application) {
             for disk in disks {
                 let removable = if disk.removable { " · removable" } else { "" };
                 let read_only = if disk.read_only { " · read-only" } else { "" };
-                let detail = format!("{}  ·  {}{}{}", disk.path, disk.size, removable, read_only);
+                let detail = format!(
+                    "{}  ·  {}  ·  partition table: {}{}{}",
+                    disk.path, disk.size, disk.partition_table, removable, read_only
+                );
+                let identity = format!("Hardware identity: serial {} · WWN {}", disk.serial, disk.wwn);
                 let model = if disk.model == "—" {
                     String::new()
                 } else {
@@ -406,11 +416,12 @@ fn build_window(app: &Application) {
                 append_row(
                     &list,
                     &format!(
-                        "{}{}{}\n{}\nMounted: {} · Filesystem: {}\n{}\nAssessment: {} · partitions: {} · protected/unknown: {}\nReview: {}",
+                        "{}{}{}\n{}\n{}\nMounted: {} · Filesystem: {}\n{}\nAssessment: {} · partitions: {} · protected/unknown: {}\nReview: {}",
                         disk.name,
                         model,
                         transport,
                         detail,
+                        identity,
                         disk.mountpoints,
                         disk.filesystem,
                         partition_details,
@@ -460,12 +471,15 @@ mod tests {
 
     #[test]
     fn parses_only_whole_disks_and_preserves_partition_details() {
-        let sample = r#"{"blockdevices":[{"name":"sda","path":"/dev/sda","size":500107862016,"type":"disk","model":"Example Drive","tran":"sata","rm":false,"ro":false,"fstype":null,"mountpoints":[null],"children":[{"name":"sda1","path":"/dev/sda1","size":1000000,"type":"part","model":null,"tran":null,"rm":false,"ro":false,"fstype":"ntfs","mountpoints":["/mnt/windows"]}]}]}"#;
+        let sample = r#"{"blockdevices":[{"name":"sda","path":"/dev/sda","size":500107862016,"type":"disk","model":"Example Drive","serial":"SERIAL-123","wwn":"wwn-abc","pttype":"gpt","tran":"sata","rm":false,"ro":false,"fstype":null,"mountpoints":[null],"children":[{"name":"sda1","path":"/dev/sda1","size":1000000,"type":"part","model":null,"tran":null,"rm":false,"ro":false,"fstype":"ntfs","mountpoints":["/mnt/windows"]}]}]}"#;
         let disks = parse_disks(sample).unwrap();
         assert_eq!(disks.len(), 1);
         assert_eq!(disks[0].path, "/dev/sda");
         assert_eq!(disks[0].mountpoints, "—");
         assert_eq!(disks[0].model, "Example Drive");
+        assert_eq!(disks[0].serial, "SERIAL-123");
+        assert_eq!(disks[0].wwn, "wwn-abc");
+        assert_eq!(disks[0].partition_table, "gpt");
         assert_eq!(disks[0].partitions.len(), 1);
         assert!(disks[0].partitions[0].contains("ntfs"));
         assert!(disks[0].partitions[0].contains("/mnt/windows"));
