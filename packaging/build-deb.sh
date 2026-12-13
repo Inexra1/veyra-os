@@ -26,7 +26,7 @@ mkdir -p "$STAGE/DEBIAN" "$STAGE/usr/bin" \
     "$STAGE/usr/share/doc/veyra-desktop" "$STAGE/etc/xdg/labwc" \
     "$STAGE/etc/greetd"
 
-for binary in veyra-launcher veyra-panel veyra-dock veyra-settings veyra-monitor veyra-info; do
+for binary in veyra-launcher veyra-panel veyra-dock veyra-settings veyra-monitor veyra-installer veyra-info; do
     if [ -x "$ROOT/target/release/$binary" ]; then
         install -m 0755 "$ROOT/target/release/$binary" "$STAGE/usr/bin/$binary"
     else
