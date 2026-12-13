@@ -69,10 +69,14 @@ and captures a nonblank virtual framebuffer and guest/host diagnostics.
 
 The QEMU test deliberately bypasses the ISO bootloader. It does not prove BIOS
 or UEFI boot, interactive usability, or physical-hardware compatibility. The
-reporter waits two minutes after session readiness before sampling guest RAM
-and CPU; host QEMU RSS and CPU are measured separately. TCG does not enforce a
-1.9 GHz frequency ceiling or emulate DDR3L timings or voltage. These are CI
-smoke-test measurements, not target-laptop benchmarks.
+QEMU-only session wrapper selects GTK's Cairo renderer because the CI's Mesa
+llvmpipe driver segfaulted in the TCG virtual GPU; normal sessions retain GTK's
+default renderer selection. The test checks that labwc, panel, dock, Mako and
+the Wayland socket survive a continuous two-minute idle observation and that
+no related segmentation fault occurs. It then samples guest RAM and CPU, with
+host QEMU RSS and CPU measured separately. TCG does not enforce a 1.9 GHz
+frequency ceiling or emulate DDR3L timings or voltage. These are CI smoke-test
+measurements, not target-laptop benchmarks.
 
 The workflow writes `BUILD-INFO.txt` beside the ISO, including version,
 architecture, filename, size, SHA-256, source commit, and build time. The

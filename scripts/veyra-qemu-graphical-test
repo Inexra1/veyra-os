@@ -242,6 +242,12 @@ if systemctl is-active --quiet greetd.service; then
 else
     report_check idle_greetd_service FAIL
 fi
+if journalctl -b -k --no-pager 2>/dev/null \
+    | grep -Eqi '(labwc|veyra-panel|veyra-dock|mako|llvmpipe).*segfault|segfault.*(labwc|veyra-panel|veyra-dock|mako|llvmpipe)'; then
+    report_check idle_no_desktop_segfault FAIL
+else
+    report_check idle_no_desktop_segfault PASS
+fi
 if [ "$failures" -ne 0 ]; then
     printf '%s\n' 'DESKTOP_IDLE_STABILITY_DIAGNOSTICS:'
     ps -eo pid,ppid,stat,user,comm,%cpu,rss,args --sort=-rss | head -n 40 || true
