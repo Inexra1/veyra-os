@@ -27,6 +27,13 @@ runner and upload the ISO plus SHA-256 checksum as a short-lived artifact.
 This workflow is intentionally manual because image builds are large and slow.
 The first successful artifact still needs to be boot-tested in a virtual machine.
 
+The workflow also writes `BUILD-INFO.txt` beside the ISO. It records the Veyra
+version, target architecture, ISO filename and byte size, SHA-256 digest, source
+commit and UTC build completion time. The manifest writer is exercised in CI
+with a small fixture image; this tests metadata generation, not the live ISO
+itself. The workflow returns ownership of the root-built image directory to the
+runner before generating checksums and uploading artifacts.
+
 ## Current limits
 
 - amd64 only; other architectures are not configured.
