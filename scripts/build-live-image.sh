@@ -54,6 +54,7 @@ lb config \
     --mirror-chroot https://deb.debian.org/debian/ \
     --mirror-binary https://deb.debian.org/debian/ \
     --security false \
+    --apt-recommends false \
     --keyring-packages "debian-archive-keyring" \
     --architectures amd64 \
     --linux-packages none \
