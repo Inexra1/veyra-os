@@ -147,9 +147,40 @@ if [ "$failures" -ne 0 ]; then
 fi
 
 printf '%s\n' 'VEYRA_GRAPHICAL_DESKTOP_READY=PASS'
-# Keep observing the same desktop for at least two minutes before finalizing
-# readiness and collecting idle resource measurements.
-sleep 120
+# Observe the same compositor and shell components throughout a full two-minute
+# idle window; record any exit/restart transitions instead of checking only the
+# final snapshot.
+idle_state_file=/run/veyra-graphical-idle-processes
+: > "$idle_state_file"
+for process_name in labwc veyra-panel veyra-dock mako; do
+    if pgrep -u "$user_uid" -x "$process_name" >/dev/null 2>&1; then
+        printf '%s running\n' "$process_name" >> "$idle_state_file"
+    else
+        printf '%s stopped\n' "$process_name" >> "$idle_state_file"
+    fi
+done
+idle_started_epoch=$(date +%s)
+idle_elapsed=0
+while [ "$idle_elapsed" -lt 120 ]; do
+    for process_name in labwc veyra-panel veyra-dock mako; do
+        if pgrep -u "$user_uid" -x "$process_name" >/dev/null 2>&1; then
+            current_state=running
+        else
+            current_state=stopped
+        fi
+        previous_state=$(awk -v name="$process_name" '$1 == name { print $2 }' "$idle_state_file")
+        if [ "$current_state" != "$previous_state" ]; then
+            printf 'DESKTOP_PROCESS_STATE_CHANGE=%s:%s->%s elapsed_seconds=%s\n' \
+                "$process_name" "$previous_state" "$current_state" "$idle_elapsed"
+            awk -v name="$process_name" '$1 != name' "$idle_state_file" > "$idle_state_file.tmp"
+            printf '%s %s\n' "$process_name" "$current_state" >> "$idle_state_file.tmp"
+            mv "$idle_state_file.tmp" "$idle_state_file"
+        fi
+    done
+    sleep 5
+    idle_elapsed=$(( $(date +%s) - idle_started_epoch ))
+done
+printf 'Guest_desktop_stability_observation_seconds=%s\n' "$idle_elapsed"
 awk '/MemTotal:/ {total=$2} /MemAvailable:/ {available=$2} END {
   used=total-available
   printf "Guest_RAM_total_kB=%d\nGuest_RAM_available_kB=%d\nGuest_RAM_used_kB=%d\nGuest_RAM_used_percent=%.1f\n", total, available, used, (total ? used*100/total : 0)

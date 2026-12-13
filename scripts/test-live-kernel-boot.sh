@@ -61,7 +61,7 @@ initrd=$1
 # disposable 32 GiB disk and read-only live ISO each capped at 50,000,000 B/s.
 # TCG does not enforce a 1.9 GHz ceiling or emulate physical RAM properties.
 echo "QEMU profile: RAM=4096MiB sockets=1 cores=2 threads=2 disk=32GiB per-drive-I/O-cap=50000000B/s accel=tcg"
-echo "QEMU requested maximum clock=1.9GHz (TCG does not enforce a CPU frequency ceiling); physical DDR3L frequency/voltage/timings=not emulated."
+echo "QEMU CPU model=Haswell,+ht; requested maximum clock=1.9GHz (TCG does not enforce a CPU frequency ceiling); physical DDR3L frequency/voltage/timings=not emulated."
 disk_image="$work/veyra-test-disk.qcow2"
 qemu-img create -q -f qcow2 "$disk_image" 32G
 serial_log="$work/serial.log"
@@ -71,7 +71,7 @@ screenshot="$artifact_dir/VEYRA-QEMU-GUI.ppm"
 qemu_start_epoch=$(date +%s)
 qemu-system-x86_64 \
     -machine q35,accel=tcg \
-    -cpu max,+topoext \
+    -cpu Haswell,+ht \
     -m 4096 \
     -smp 4,sockets=1,cores=2,threads=2 \
     -drive "file=$disk_image,if=virtio,format=qcow2,cache=none,bps=50000000" \
