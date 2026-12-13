@@ -62,7 +62,10 @@ fn assess_storage_device(device: &Value) -> StorageAssessment {
         })
         .collect::<Vec<_>>();
     let count_matching = |predicate: fn(&Value) -> bool| {
-        partitions.iter().filter(|partition| predicate(partition)).count()
+        partitions
+            .iter()
+            .filter(|partition| predicate(partition))
+            .count()
     };
     let efi_partition_count = count_matching(|partition| {
         optional_text(partition.get("parttype"))
@@ -82,9 +85,8 @@ fn assess_storage_device(device: &Value) -> StorageAssessment {
         optional_text(partition.get("fstype")).eq_ignore_ascii_case("swap")
     });
     let mounted_partition_count = count_matching(has_mountpoint);
-    let unknown_partition_count = count_matching(|partition| {
-        optional_text(partition.get("fstype")) == "—"
-    });
+    let unknown_partition_count =
+        count_matching(|partition| optional_text(partition.get("fstype")) == "—");
     let partition_table = optional_text(device.get("pttype"));
     let removable = device.get("rm").and_then(Value::as_bool).unwrap_or(false);
     let read_only = device.get("ro").and_then(Value::as_bool).unwrap_or(false);
