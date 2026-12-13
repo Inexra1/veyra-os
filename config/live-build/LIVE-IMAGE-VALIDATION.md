@@ -11,7 +11,20 @@ evidence that any test has passed.
 - Compare the ISO digest with `SHA256SUMS`.
 - Read `BUILD-INFO.txt` and record the source commit and exact image size.
 
-## 2. Virtual-machine boot
+## 2. Automated QEMU kernel/userspace smoke test
+
+The ISO workflow runs `scripts/test-live-kernel-boot.sh` with QEMU TCG.
+It boots the ISO's actual live kernel and initramfs, waits for
+`graphical.target`, and checks that greetd starts. This catches failures in
+kernel startup, live-media discovery, systemd startup and the display-manager
+service.
+
+This test deliberately loads the kernel/initramfs directly, so it does **not**
+exercise the ISO bootloader or firmware path and does not prove that the
+graphical session is visually usable. A passing result is only a kernel and
+userspace smoke test.
+
+## 3. Virtual-machine boot
 
 Use a disposable virtual machine with no physical disks or shared host folders
 attached. Start with modest resources (2 virtual CPUs and 2–3 GiB RAM) and test
@@ -28,7 +41,7 @@ both UEFI and legacy BIOS boot if the VM supports both.
 - Log out or end the session and confirm the fallback greeter appears.
 - Reboot and shut down from the desktop; confirm the VM responds correctly.
 
-## 3. Safety and limits
+## 4. Safety and limits
 
 - Do not attach a real laptop disk to the VM.
 - Do not test installation or partitioning; the Debian installer is disabled.
@@ -37,7 +50,7 @@ both UEFI and legacy BIOS boot if the VM supports both.
 - Measure idle RAM only after the desktop has settled, and record the VM memory
   allocation and measurement method.
 
-## 4. Release gate
+## 5. Release gate
 
 The image is not a Veyra OS release until the artifact is reproducible, the
 virtual-machine checklist has been completed, critical defects are fixed, and
