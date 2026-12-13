@@ -146,6 +146,41 @@ save_diagnostics() {
     [ ! -f "$serial_log" ] || cp "$serial_log" "$artifact_dir/VEYRA-QEMU-serial.log"
     [ ! -f "$host_metrics" ] || cp "$host_metrics" "$artifact_dir/VEYRA-QEMU-host-metrics.txt"
     [ ! -f "$work/qemu.stderr" ] || cp "$work/qemu.stderr" "$artifact_dir/VEYRA-QEMU-stderr.log"
+    if [ -S "$monitor_socket" ]; then
+        python3 - "$monitor_socket" "$screenshot" >"$artifact_dir/VEYRA-QEMU-screendump.log" 2>&1 <<'PY' || true
+import os
+import socket
+import sys
+import time
+
+monitor_path, screenshot_path = sys.argv[1:]
+with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as monitor:
+    monitor.settimeout(10)
+    monitor.connect(monitor_path)
+    response = bytearray()
+    while b"(qemu)" not in response:
+        chunk = monitor.recv(4096)
+        if not chunk:
+            raise SystemExit("QEMU monitor closed before its prompt")
+        response.extend(chunk)
+    monitor.sendall(f"screendump {screenshot_path}\n".encode())
+    response.clear()
+    deadline = time.monotonic() + 10
+    while b"(qemu)" not in response and time.monotonic() < deadline:
+        try:
+            chunk = monitor.recv(4096)
+        except socket.timeout:
+            break
+        if not chunk:
+            break
+        response.extend(chunk)
+
+if not os.path.isfile(screenshot_path):
+    raise SystemExit("QEMU did not create a screenshot")
+print(response.decode(errors="replace").strip())
+print(f"Saved failure framebuffer to {screenshot_path}")
+PY
+    fi
     if [ -r /proc/meminfo ] && [ -r /proc/stat ]; then
         host_cpu_before=$(awk '/^cpu / { idle=$5+$6; total=0; for (i=2; i<=NF; i++) total+=$i; print total, idle }' /proc/stat)
         sleep 1

@@ -162,19 +162,40 @@ jobs:
       - name: Report ISO or graphical-session failure context
         if: failure()
         run: |
-          for log in \
-            "$RUNNER_TEMP/live-build.log" \
-            "$RUNNER_TEMP/iso-verification.log" \
-            "$RUNNER_TEMP/qemu-session.log" \
-            target/live-build/qemu-session/VEYRA-QEMU-serial.log; do
-            if test -f "$log"; then
-              tail -80 "$log" | while IFS= read -r line; do
-                line=${line//%/%25}
-                line=${line//$'\r'/%0D}
-                echo "::error::$line"
-              done
-            fi
-          done
+          python3 - "$RUNNER_TEMP" target/live-build/qemu-session <<'PY' > "$RUNNER_TEMP/failure-summary.txt"
+          from pathlib import Path
+          import sys
+
+          runner_temp, qemu_dir = map(Path, sys.argv[1:])
+          sources = [
+              (qemu_dir / "VEYRA-QEMU-serial.log", 120),
+              (runner_temp / "qemu-session.log", 100),
+              (qemu_dir / "VEYRA-QEMU-stderr.log", 40),
+              (qemu_dir / "VEYRA-QEMU-screendump.log", 20),
+              (runner_temp / "iso-verification.log", 40),
+              (runner_temp / "live-build.log", 40),
+          ]
+          for path, limit in sources:
+              if path.is_file():
+                  lines = path.read_text(errors="replace").splitlines()
+                  if lines:
+                      print(f"--- {path.name}: last {min(limit, len(lines))} lines ---")
+                      print("\n".join(lines[-limit:]))
+          PY
+          {
+            echo '### Build/QEMU failure diagnostics'
+            echo 'Host and guest measurements are explicitly labeled in their respective logs.'
+            cat "$RUNNER_TEMP/failure-summary.txt"
+          } >> "$GITHUB_STEP_SUMMARY"
+          diagnostic=$(tr '\r\n' '  ' < "$RUNNER_TEMP/failure-summary.txt" | cut -c1-12000)
+          diagnostic=${diagnostic//%/%25}
+          diagnostic=${diagnostic//$'\r'/%0D}
+          diagnostic=${diagnostic//$'\n'/%0A}
+          if test -n "$diagnostic"; then
+            echo "::error title=Build and graphical-session evidence::$diagnostic"
+          else
+            echo '::error title=Build and graphical-session evidence::No diagnostic files were produced.'
+          fi
         shell: bash
 
       - name: Upload verified ISO and QEMU diagnostics
