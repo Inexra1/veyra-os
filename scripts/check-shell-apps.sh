@@ -10,7 +10,7 @@ for app in veyra-panel veyra-dock; do
     fi
 done
 
-for desktop_file in org.veyra.Panel.desktop org.veyra.Dock.desktop; do
+for desktop_file in org.veyra.Panel.desktop org.veyra.Dock.desktop org.veyra.Installer.desktop; do
     if [ ! -s "$repo_root/data/applications/$desktop_file" ]; then
         echo "missing desktop entry: $desktop_file" >&2
         exit 1
@@ -22,4 +22,9 @@ if ! grep -q '^libgtk4-layer-shell0$' "$repo_root/config/packages/desktop-base.t
     exit 1
 fi
 
-echo "Veyra panel and dock integration manifest checks passed."
+grep -q veyra-installer "$repo_root/packaging/build-deb.sh" || {
+    echo "installer binary is missing from Debian packaging" >&2
+    exit 1
+}
+
+echo "Veyra shell and installer integration manifest checks passed."
