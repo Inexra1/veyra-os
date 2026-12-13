@@ -35,6 +35,18 @@ grep -q 'greetd-config.toml.autologin.example' "$ROOT/packaging/build-deb.sh" ||
     echo "Debian package must include the live autologin template." >&2
     exit 1
 }
+
+# Keep the live boot username, greetd substitution and documented template aligned.
+grep -q -- '--bootappend-live .*username=user' "$ROOT/scripts/build-live-image.sh" || {
+    echo "Live boot configuration must use the Debian live username 'user'." >&2
+    exit 1
+}
+grep -q 's/user = "veyra"/user = "user"/' "$HOOK" || {
+    echo "Live greetd hook must substitute the template account with 'user'." >&2
+    exit 1
+}
+grep -q 'initial_session' "$ROOT/config/greetd/config.toml.autologin.example"
+grep -q 'user = "veyra"' "$ROOT/config/greetd/config.toml.autologin.example"
 sh -n "$ROOT/scripts/build-live-image.sh"
 sh -n "$HOOK"
 grep -q 'systemctl enable greetd.service' "$HOOK"
