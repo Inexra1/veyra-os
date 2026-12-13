@@ -51,7 +51,7 @@ This roadmap describes intended work, not completed features. Items are complete
 
 ## Milestone 4 — Packaging and images
 
-- [x] Add a GTK4 installer preflight that reads boot mode and lists disks without modifying them
+- [x] Add a GTK4 installer preflight that reads boot mode, architecture, memory, disks and partition details without modifying them
 - [x] Document installer safety boundaries and future dual-boot requirements
 
 - [x] Add a prototype Debian package builder for Veyra applications (CI package validation pending)
