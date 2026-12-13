@@ -21,7 +21,7 @@ log ""
 run_logged apt-get update
 DEBIAN_FRONTEND=noninteractive run_logged apt-get install --yes \
     default-jdk gcc pkg-config libglib2.0-dev python3 desktop-file-utils \
-    xvfb xauth x11-utils dbus-daemon procps util-linux time fonts-dejavu-core \
+    xvfb xauth x11-utils dbus-daemon procps util-linux fonts-dejavu-core \
     mesa-vulkan-drivers libegl1 libgl1 libgbm1 libgtk-3-0t64 libnss3 libasound2t64
 
 [ -s /packages/brave-browser-archive-keyring.gpg ] || {
@@ -196,30 +196,53 @@ done
 run_gui_smoke() {
     local app_id=$1
     local binary=$2
-    local metric_file="/tmp/veyra-$app_id-resource.txt"
     local log_file="/tmp/veyra-$app_id-gui.log"
     local status=0
+    local smoke_pid smoke_pgid state metrics rss cpu
+    local max_rss_kb=0
+    local max_cpu_percent=0
 
     log "GUI_SMOKE_BEGIN=$app_id command=$binary duration=12s"
-    set +e
-    runuser -u veyra-app-test -- env \
+    setsid runuser -u veyra-app-test -- env \
         HOME="$APP_HOME" XDG_RUNTIME_DIR="$RUNTIME_DIR" \
         GSETTINGS_BACKEND=memory NO_AT_BRIDGE=1 GTK_A11Y=none \
         LIBGL_ALWAYS_SOFTWARE=1 GDK_BACKEND=x11 \
         dbus-run-session -- xvfb-run --auto-servernum \
-        /usr/bin/time -f "APP=$app_id elapsed=%E max_rss_kB=%M exit=%x" -o "$metric_file" \
         /usr/bin/timeout --signal=TERM --kill-after=4s 12s "$binary" \
-        >"$log_file" 2>&1
+        >"$log_file" 2>&1 &
+    smoke_pid=$!
+    smoke_pgid=$(ps -o pgid= -p "$smoke_pid" 2>/dev/null | tr -d ' ')
+    [ -n "$smoke_pgid" ] || smoke_pgid=$smoke_pid
+
+    while :; do
+        state=$(ps -p "$smoke_pid" -o stat= 2>/dev/null || true)
+        case "$state" in
+            ''|Z*|X*) break ;;
+        esac
+        metrics=$(ps -eo pgid=,rss=,%cpu= --no-headers \
+            | awk -v group="$smoke_pgid" '$1 == group { rss += $2; cpu += $3 } END { printf "%d %.1f", rss, cpu }')
+        read -r rss cpu <<< "$metrics"
+        if [ "$rss" -gt "$max_rss_kb" ]; then
+            max_rss_kb=$rss
+        fi
+        if awk -v current="$cpu" -v maximum="$max_cpu_percent" \
+            'BEGIN { exit !(current > maximum) }'; then
+            max_cpu_percent=$cpu
+        fi
+        sleep 1
+    done
+
+    set +e
+    wait "$smoke_pid"
     status=$?
     set -e
     cat "$log_file" | tee -a "$REPORT"
-    if [ -f "$metric_file" ]; then
-        cat "$metric_file" | tee -a "$REPORT"
-    fi
     if [ "$status" -ne 124 ]; then
         log "FAIL: $app_id exited before the GUI smoke-test timeout (status=$status)."
         return 1
     fi
+    log "APP=$app_id smoke_process_group_peak_RSS_kB=$max_rss_kb smoke_process_group_peak_CPU_percent=$max_cpu_percent"
+    log "RESOURCE_SCOPE=app plus its temporary DBus/Xvfb test process group; this is an upper-bound integration measurement, not idle desktop consumption."
     log "GUI_SMOKE_RESULT=$app_id sustained a live process for the 12-second smoke interval."
     pkill -u veyra-app-test 2>/dev/null || true
 }

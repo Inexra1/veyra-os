@@ -1,8 +1,10 @@
 # Optional education, office and web applications
 
-Veyra keeps large third-party programs out of the minimal live image. On a
-Debian 13 Trixie **amd64** installation, the optional application bundle can be
-prepared and installed explicitly:
+Veyra keeps large third-party programs out of the minimal live image. The
+Veyra desktop package includes DeckCraft's small pinned `ATTRIBUTION.md` so the
+ISO carries the required licensing attribution without bundling the optional
+apps. On a Debian 13 Trixie **amd64** installation, the optional application
+bundle can be prepared and installed explicitly:
 
 ```sh
 sh scripts/prepare-third-party-apps.sh
@@ -84,10 +86,12 @@ program, compiles Veyra's GLib/GIO application-catalog bridge, and exercises cat
 discovery and launch requests for all five vendor apps. It also checks that the
 Brave repository uses `Signed-By` and that its key is not left globally trusted.
 The job then checks that the four GTK/Java desktop programs remain alive in a
-temporary Xvfb session and runs Brave's local headless renderer. GNU `time`
-reports per-app peak RSS and elapsed smoke-test time; these are CI-container
-measurements, **not** target-laptop benchmarks. The report and console log are
-uploaded even when a test fails.
+temporary Xvfb session, samples each app's temporary Xvfb/DBus process-group
+RSS and CPU as an explicit upper bound, and opens a local Veyra smoke page in a
+visible Brave window under Xvfb. For Brave it records time to the titled window
+and samples Brave processes separately. These are short CI-container launch
+measurements, **not** idle desktop or target-laptop benchmarks. The report and
+console log are uploaded even when a test fails.
 
 App-package SHA-256 values are checked against the pinned release-asset
 metadata; the Brave keyring is pinned by its observed official HTTPS asset size
