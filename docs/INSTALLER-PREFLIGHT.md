@@ -12,6 +12,8 @@ The preview does not require administrator privileges to inspect this informatio
 
 The inventory also produces a read-only per-device assessment with partition counts, a count of partitions carrying protected/unknown characteristics, and a live-media mount check for common Debian live mount paths (`/cdrom`, `/run/live/`, and `/lib/live/mount/`). A detected live medium is explicitly excluded from any future target consideration. This detection is best-effort and does not prove that every possible live-media layout has been found. Even when no warning is detected, the assessment does not approve a target: partition planning and installation remain disabled.
 
+The assessment separately identifies partitions mounted as `/`, `/boot`, or `/boot/efi` and explicitly warns that the disk must be excluded from installation targets. This is an additional guardrail, not a complete proof that a disk is safe or unsafe; all mounted partitions remain subject to manual review.
+
 ## Explicitly not implemented
 
 - Partition creation, resizing, deletion, or formatting.
