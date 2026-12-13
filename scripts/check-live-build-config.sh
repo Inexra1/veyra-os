@@ -9,7 +9,9 @@ HOOK="$ROOT/config/hooks/normal/0900-veyra-greetd.hook.chroot"
 [ -s "$LIST" ] || { echo "Missing Veyra live package list." >&2; exit 1; }
 [ -s "$HOOK" ] || { echo "Missing Veyra live greetd hook." >&2; exit 1; }
 SECURITY_HOOK="$ROOT/config/hooks/normal/0910-veyra-security-source.hook.chroot"
+LOCAL_DEB_HOOK="$ROOT/config/hooks/normal/1000-install-local-debs.hook.chroot"
 [ -s "$SECURITY_HOOK" ] || { echo "Missing Veyra Debian security source hook." >&2; exit 1; }
+[ -s "$LOCAL_DEB_HOOK" ] || { echo "Missing local Debian package installation hook." >&2; exit 1; }
 
 awk '
     /^[[:space:]]*#/ || /^[[:space:]]*$/ { next }
@@ -47,10 +49,6 @@ for required_option in --ignore-system-defaults --mode\ debian --distribution\ s
     }
 done
 
-grep -Fq 'LB_BOOTSTRAP_INCLUDE="gnupg"' "$BUILD_SCRIPT" || {
-    echo "Bootstrap must include GnuPG for live-build local package-key generation." >&2
-    exit 1
-}
 
 grep -q -- '--bootappend-live .*username=user' "$BUILD_SCRIPT" || {
     echo "Live boot configuration must use the Debian live username 'user'." >&2
@@ -65,6 +63,15 @@ grep -q 'user = "veyra"' "$ROOT/config/greetd/config.toml.autologin.example"
 sh -n "$ROOT/scripts/build-live-image.sh"
 sh -n "$HOOK"
 sh -n "$SECURITY_HOOK"
+sh -n "$LOCAL_DEB_HOOK"
+grep -Fq 'config/includes.chroot/tmp/local-debs/' "$BUILD_SCRIPT" || {
+    echo "Local Veyra package must be staged under includes.chroot, not packages.chroot." >&2
+    exit 1
+}
+grep -Fq 'apt-get install --yes' "$LOCAL_DEB_HOOK" || {
+    echo "Local package hook must install the staged Debian package." >&2
+    exit 1
+}
 grep -q "stable-security main contrib non-free-firmware" "$SECURITY_HOOK"
 grep -q 'systemctl enable greetd.service' "$HOOK"
 grep -q 'user = "veyra"' "$ROOT/config/greetd/config.toml.autologin.example" || {
