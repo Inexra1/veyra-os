@@ -287,7 +287,7 @@ mod tests {
 
     #[test]
     fn reads_total_memory_from_meminfo() {
-        let sample = "MemTotal:       8388608 kB\\nMemFree:        1024 kB\\n";
+        let sample = "MemTotal:       8388608 kB\nMemFree:        1024 kB\n";
         assert_eq!(total_memory_gib(sample), Some(8.0));
     }
 
