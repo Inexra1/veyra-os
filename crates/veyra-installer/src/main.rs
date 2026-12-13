@@ -13,6 +13,7 @@ struct StorageAssessment {
     partition_count: usize,
     protected_partition_count: usize,
     live_media_detected: bool,
+    system_mounts: Vec<String>,
     summary: String,
 }
 
@@ -37,12 +38,31 @@ fn assess_storage_device(device: &Value) -> StorageAssessment {
                     })
             })
     });
+    let system_mounts = partitions
+        .iter()
+        .flat_map(|partition| {
+            let name = optional_text(partition.get("name"));
+            partition
+                .get("mountpoints")
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str)
+                .filter(|mountpoint| matches!(*mountpoint, "/" | "/boot" | "/boot/efi"))
+                .map(move |mountpoint| format!("{name}:{mountpoint}"))
+        })
+        .collect::<Vec<_>>();
     let protected_partition_count = partitions
         .iter()
         .filter(|partition| classify_partition(partition) != "other data partition")
         .count();
     let summary = if live_media_detected {
         "Live-media mount detected; exclude this device from any future install target.".to_owned()
+    } else if !system_mounts.is_empty() {
+        format!(
+            "Running system/boot mount detected ({}); exclude this disk from install targets.",
+            system_mounts.join(", ")
+        )
     } else if protected_partition_count > 0 {
         format!(
             "Review required: {protected_partition_count} of {} partitions have protected or unknown characteristics.",
@@ -55,6 +75,7 @@ fn assess_storage_device(device: &Value) -> StorageAssessment {
         partition_count: partitions.len(),
         protected_partition_count,
         live_media_detected,
+        system_mounts,
         summary,
     }
 }
@@ -561,6 +582,18 @@ mod tests {
         assert!(assessment.summary.contains("exclude this device"));
     }
 
+    #[test]
+    fn running_root_and_boot_mounts_are_explicitly_excluded() {
+        let disk = json!({
+            "children": [
+                {"name": "sda2", "fstype": "ext4", "mountpoints": ["/"]},
+                {"name": "sda1", "fstype": "vfat", "mountpoints": ["/boot/efi"]}
+            ]
+        });
+        let assessment = assess_storage_device(&disk);
+        assert_eq!(assessment.system_mounts, vec!["sda2:/", "sda1:/boot/efi"]);
+        assert!(assessment.summary.contains("exclude this disk"));
+    }
     #[test]
     fn empty_storage_inventory_is_not_an_install_recommendation() {
         let disk = json!({"children": []});
