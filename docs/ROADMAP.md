@@ -53,6 +53,8 @@ This roadmap describes intended work, not completed features. Items are complete
 
 - [x] Add a prototype Debian package builder for Veyra applications (CI package validation pending)
 - [x] Add an initial Debian live-build package list, build script and CI structural checks
+- [x] Configure the live image to start Veyra through greetd as the live user
+- [x] Add a manual GitHub Actions cloud ISO build workflow with checksum and artifact upload
 - [ ] Produce and verify a reproducible live ISO
 - [ ] Test the image in a virtual machine
 - [ ] Test on supported physical hardware
