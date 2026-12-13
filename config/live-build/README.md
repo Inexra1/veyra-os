@@ -19,12 +19,15 @@ Veyra application package and greetd hook into the live-build tree, configures
 Debian live-build to use the moving `stable` suite, and invokes `lb build`.
 The image is configured for the Debian live user `user` and enables greetd to
 start the Veyra Wayland session automatically. If that session exits, greetd
-falls back to the text greeter. The ISO output remains inside that build directory.
+falls back to the text greeter. The Debian installer is deliberately disabled
+in this prototype so the first image cannot be mistaken for a tested installer.
+The ISO output remains inside that build directory.
 
-A manual GitHub Actions workflow named **Build Veyra live ISO** is also
-available under Actions. Run it with **Run workflow** to build on a GitHub
-runner and upload the ISO plus SHA-256 checksum as a short-lived artifact.
-This workflow is intentionally manual because image builds are large and slow.
+A GitHub Actions workflow named **Build Veyra live ISO** is available under
+Actions. It can be started manually with **Run workflow** and also runs
+automatically when the desktop, live-image configuration, packaging scripts or
+workflow itself change on the main branch. It uploads the ISO plus SHA-256
+checksum as a short-lived artifact. Image builds are large and can take a while.
 The first successful artifact still needs to be boot-tested in a virtual machine.
 
 The workflow also writes `BUILD-INFO.txt` beside the ISO. It records the Veyra
