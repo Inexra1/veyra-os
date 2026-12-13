@@ -41,6 +41,7 @@ install -m 0644 config/dock/default.conf "$STAGE/usr/share/veyra/dock-default.co
 install -m 0644 config/labwc/rc.xml config/labwc/menu.xml config/labwc/environment "$STAGE/etc/xdg/labwc/"
 install -m 0755 config/labwc/autostart "$STAGE/etc/xdg/labwc/autostart"
 install -m 0644 config/greetd/config.toml.example "$STAGE/usr/share/veyra/greetd-config.toml.example"
+install -m 0644 config/greetd/config.toml.autologin.example "$STAGE/usr/share/veyra/greetd-config.toml.autologin.example"
 install -m 0644 README.md "$STAGE/usr/share/doc/veyra-desktop/README.md"
 install -m 0644 docs/SHELL-LAYOUT.md "$STAGE/usr/share/doc/veyra-desktop/SHELL-LAYOUT.md"
 
