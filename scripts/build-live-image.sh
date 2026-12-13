@@ -37,12 +37,13 @@ case "$PACKAGE:$ARCH" in
 esac
 
 rm -rf "$BUILD_DIR"
-mkdir -p "$BUILD_DIR/config/package-lists" "$BUILD_DIR/config/packages.chroot" "$BUILD_DIR/config/hooks/normal"
+mkdir -p "$BUILD_DIR/config/package-lists" "$BUILD_DIR/config/includes.chroot/tmp/local-debs" "$BUILD_DIR/config/hooks/normal"
 cp "$ROOT/config/package-lists/veyra.list.chroot" "$BUILD_DIR/config/package-lists/"
-cp "$DEB" "$BUILD_DIR/config/packages.chroot/"
+cp "$DEB" "$BUILD_DIR/config/includes.chroot/tmp/local-debs/"
 cp "$ROOT/config/hooks/normal/0900-veyra-greetd.hook.chroot" "$BUILD_DIR/config/hooks/normal/"
 cp "$ROOT/config/hooks/normal/0910-veyra-security-source.hook.chroot" "$BUILD_DIR/config/hooks/normal/"
-chmod 0755 "$BUILD_DIR/config/hooks/normal/0900-veyra-greetd.hook.chroot" "$BUILD_DIR/config/hooks/normal/0910-veyra-security-source.hook.chroot"
+cp "$ROOT/config/hooks/normal/1000-install-local-debs.hook.chroot" "$BUILD_DIR/config/hooks/normal/"
+chmod 0755 "$BUILD_DIR/config/hooks/normal/0900-veyra-greetd.hook.chroot" "$BUILD_DIR/config/hooks/normal/0910-veyra-security-source.hook.chroot" "$BUILD_DIR/config/hooks/normal/1000-install-local-debs.hook.chroot"
 
 cd "$BUILD_DIR"
 lb config \
@@ -60,9 +61,6 @@ lb config \
     --archive-areas "main contrib non-free-firmware" \
     --bootappend-live "boot=live components username=user hostname=veyra quiet"
 
-# live-build creates and signs a local package keyring inside its bootstrap chroot.
-# Host-side gnupg is not visible there, so include it in the bootstrap base.
-printf '\nLB_BOOTSTRAP_INCLUDE="gnupg"\n' >> config/bootstrap
 
 echo "Live-build tree prepared at: $BUILD_DIR"
 echo "Starting live-build. This downloads Debian packages and can take a while."
