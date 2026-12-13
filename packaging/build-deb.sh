@@ -45,6 +45,7 @@ install -m 0644 config/greetd/config.toml.example "$STAGE/usr/share/veyra/greetd
 install -m 0644 config/greetd/config.toml.autologin.example "$STAGE/usr/share/veyra/greetd-config.toml.autologin.example"
 install -m 0644 README.md "$STAGE/usr/share/doc/veyra-desktop/README.md"
 install -m 0644 docs/SHELL-LAYOUT.md "$STAGE/usr/share/doc/veyra-desktop/SHELL-LAYOUT.md"
+install -m 0644 docs/VEYRA-DOCTOR.md "$STAGE/usr/share/doc/veyra-desktop/VEYRA-DOCTOR.md"
 
 cat > "$STAGE/DEBIAN/control" <<EOF
 Package: veyra-desktop
