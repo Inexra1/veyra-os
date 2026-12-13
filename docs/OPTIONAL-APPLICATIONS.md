@@ -46,7 +46,7 @@ identity and principal licensing terms:
 | GridCraft | 0.20.0 | `gridcraft` | MIT OR Apache-2.0; upstream `NOTICE`, `ATTRIBUTION.md` and bundled notices are retained |
 | DeckCraft | 0.20.0 | `deckcraft` | MIT OR Apache-2.0; upstream `NOTICE` and bundled font licenses are retained; the `ATTRIBUTION.md` source at the pinned upstream commit is installed separately because this `.deb` omits it |
 | BlueJ | 6.0.1 | `bluej` | GPL version 2 with Classpath Exception; upstream third-party license text is retained |
-| Brave Browser | 1.101.63 | `brave-browser` | MPL-2.0 source with separate Chromium/bundled-component notices; upstream Debian copyright file is retained |
+| Brave Browser | 1.101.63 | `brave-browser` | MPL-2.0; the official .deb omits the Debian copyright file, so the pinned upstream license source is recorded in the package manifest |
 | OpenJDK | Debian Trixie `default-jdk` | Debian APT | Installed from the configured Debian archive; BlueJ's bundled runtime is separate |
 
 Craft packages are large (about 355 MB combined). BlueJ and Brave add a further
