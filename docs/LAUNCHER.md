@@ -10,6 +10,8 @@ application catalog and its small GLib/GIO C bridge.
   database rather than maintaining a hard-coded list.
 - Supports case-insensitive multi-word search.
 - Activates a row to launch its exact desktop application ID.
+- Provides a manual refresh control to rescan installed applications after software changes.
+- Shows a clear empty state when a search has no matches.
 - Uses a simple Veyra geometric placeholder mark instead of copying existing
   application logos, icons, or registered app artwork.
 
