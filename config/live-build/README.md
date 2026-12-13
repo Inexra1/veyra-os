@@ -24,8 +24,7 @@ invokes `lb build`. The package is deliberately not placed in `packages.chroot`:
 their system defaults must not redirect a Debian image build to Ubuntu.
 The live-build configuration explicitly sets `--initramfs live-boot` and `--initsystem systemd`; this makes live-build generate its backend package list with `live-config-systemd` instead of inheriting its default init-system choice. The package list also selects `systemd-sysv`. A chroot APT preference rejects the SysV backend and SysV init packages as a second guard. The CI dependency preflight applies the same preference before resolving the complete runtime package set, so this backend choice is checked before the expensive ISO build. The image is configured for the Debian live user `user` and enables greetd to
 start the Veyra Wayland session automatically. If that session exits, greetd
-falls back to the text greeter. The Debian installer is deliberately disabled
-in this prototype so the first image cannot be mistaken for a tested installer.
+falls back to the text greeter. The Debian installer is deliberately disabled using the `false` value, which is accepted by the Ubuntu 24.04 live-build version used in CI (3.0~a57) as well as newer Debian live-build releases; `none` is not accepted by that CI version. This prototype so the first image cannot be mistaken for a tested installer.
 The ISO output remains inside that build directory.
 
 A GitHub Actions workflow named **Build Veyra live ISO** is available under
