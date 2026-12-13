@@ -30,10 +30,11 @@ The project aims to keep the idle desktop lightweight. An idle-memory target bel
 - `config/`: desktop and system configuration templates
 - `docs/`: architecture, development and testing notes
 - `scripts/`: helper scripts for developers
+- `packaging/`: prototype Debian application-package build
 
 ## Development status
 
-The first milestone is a small Rust workspace and documented Debian development environment. Later milestones will add the desktop panel, launcher, settings application, system monitor, packaging and reproducible ISO build configuration.
+The first milestone is a small Rust workspace and documented Debian development environment. The repository now includes an initial GTK4 desktop shell, launcher, settings application, system monitor and a prototype Debian package builder. A reproducible live-image build, installer and hardware validation remain future milestones.
 
 ## Safety and installation
 
