@@ -34,7 +34,7 @@ The project aims to keep the idle desktop lightweight. An idle-memory target bel
 
 ## Development status
 
-The first milestone is a small Rust workspace and documented Debian development environment. The repository now includes an initial GTK4 desktop shell, launcher, settings application, system monitor and a prototype Debian package builder. A reproducible live-image build, installer and hardware validation remain future milestones.
+The first milestone is a small Rust workspace and documented Debian development environment. The repository now includes an initial GTK4 desktop shell, launcher, settings application, system monitor and a prototype Debian package builder. An initial Debian live-image configuration and a manual GitHub Actions ISO build workflow are now included. The generated image still needs a successful cloud build, virtual-machine boot test, installer work and hardware validation.
 
 ## Safety and installation
 
