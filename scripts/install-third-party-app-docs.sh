@@ -11,7 +11,7 @@ fi
 MANIFEST=${1:-"$ROOT/packaging/third-party-apps.json"}
 PACKAGE_DIR=${2:-${VEYRA_THIRD_PARTY_DIR:-"$ROOT/target/third-party-apps"}}
 CHECKER=${3:-"$ROOT/scripts/check-third-party-app-manifest.py"}
-TEST_DESTDIR=${VEYRA_SUPPLEMENTAL_DOCS_TEST_DESTDIR:-}
+DESTDIR=${VEYRA_SUPPLEMENTAL_DOCS_DESTDIR:-${VEYRA_SUPPLEMENTAL_DOCS_TEST_DESTDIR:-}}
 
 for required_tool in python3 sha256sum wc install; do
     command -v "$required_tool" >/dev/null 2>&1 || {
@@ -33,8 +33,8 @@ while IFS="$(printf '\t')" read -r document_id asset expected_sha expected_size 
         exit 1
     }
     printf '%s  %s\n' "$expected_sha" "$source" | sha256sum --check
-    if [ -n "$TEST_DESTDIR" ]; then
-        target_destination="${TEST_DESTDIR%/}$destination"
+    if [ -n "$DESTDIR" ]; then
+        target_destination="${DESTDIR%/}$destination"
     else
         target_destination=$destination
     fi

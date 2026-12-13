@@ -156,5 +156,5 @@ awk -v t1="$total1" -v i1="$idle1" -v t2="$total2" -v i2="$idle2" 'BEGIN {
 printf '%s\n' 'Top_processes_by_RAM_RSS:'
 ps -eo pid,user,comm,%cpu,rss --sort=-rss | head -n 10
 printf '%s\n' 'QEMU_CPU_frequency_limit=not_enforced_by_TCG'
-printf '%s\n' 'DDR3L_voltage_and_memory_timings=not_emulated'
+printf '%s\n' 'Physical_RAM_frequency_voltage_and_timings=not_emulated'
 printf '%s\n' 'VEYRA_GRAPHICAL_SESSION_REPORT_END'

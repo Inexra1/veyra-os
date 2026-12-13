@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Validate pinned official Debian packages and the Brave APT keyring offline."""
+"""Validate pinned official Debian packages, source documents, and the Brave APT keyring offline."""
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import sys
@@ -190,6 +191,22 @@ def main() -> None:
         fail("Brave APT keyring URL, size or SHA-256 differs from the reviewed pin")
     if manifest.get("supplemental_docs") != SUPPLEMENTAL_DOCS:
         fail("supplemental attribution documents differ from their reviewed upstream source pins")
+
+    # The repository carries this small, pinned legal document in the Veyra
+    # package so the live ISO is self-contained even before optional apps are
+    # installed. Container-side verification may not mount the source tree.
+    repository_root = Path(__file__).resolve().parent.parent
+    for document in SUPPLEMENTAL_DOCS:
+        bundled_document = (
+            repository_root / "packaging" / "third-party-docs" / document["asset"]
+        )
+        if (repository_root / "packaging").is_dir():
+            if not bundled_document.is_file():
+                fail(f"{document['id']}: bundled pinned source document is missing")
+            contents = bundled_document.read_bytes()
+            actual_sha256 = hashlib.sha256(contents).hexdigest()
+            if len(contents) != document["size_bytes"] or actual_sha256 != document["sha256"]:
+                fail(f"{document['id']}: bundled source document differs from its upstream pin")
 
     openjdk = manifest.get("openjdk")
     if not isinstance(openjdk, dict):

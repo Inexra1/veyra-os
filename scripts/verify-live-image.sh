@@ -7,7 +7,7 @@ if [ "$#" -ne 1 ] || [ ! -s "$1" ]; then
     exit 2
 fi
 
-for tool in xorriso unsquashfs; do
+for tool in xorriso unsquashfs python3; do
     command -v "$tool" >/dev/null 2>&1 || {
         echo "Required tool not found: $tool" >&2
         exit 2
@@ -65,7 +65,8 @@ unsquashfs -d "$work/root" "$squashfs" \
     usr/bin/veyra-monitor \
     usr/bin/veyra-installer \
     usr/bin/veyra-info \
-    usr/bin/veyra-doctor >/dev/null
+    usr/bin/veyra-doctor \
+    usr/share/doc/deckcraft/ATTRIBUTION.md >/dev/null
 
 for app in session panel dock launcher settings monitor installer info doctor; do
     [ -x "$work/root/usr/bin/veyra-$app" ] || {
@@ -77,6 +78,14 @@ grep -Fxq 'user = "user"' "$work/root/etc/greetd/config.toml" || {
     echo "Embedded greetd config does not target the Debian live user." >&2
     exit 1
 }
+cmp "$work/root/usr/share/doc/deckcraft/ATTRIBUTION.md" \
+    "$(dirname -- "$0")/../packaging/third-party-docs/deckcraft-ATTRIBUTION.md" || {
+    echo "Embedded DeckCraft attribution does not match the pinned upstream document." >&2
+    exit 1
+}
 
-echo "Verified BIOS/UEFI boot entries, kernel, initramfs, SquashFS, Veyra executables and greetd config."
+python3 "$(dirname -- "$0")/check-third-party-app-manifest.py" \
+    "$(dirname -- "$0")/../packaging/third-party-apps.json" >/dev/null
+
+echo "Verified BIOS/UEFI boot entries, kernel, initramfs, SquashFS, Veyra executables, greetd config and pinned DeckCraft attribution."
 echo "This structural check does not boot the ISO or validate interactive operation."

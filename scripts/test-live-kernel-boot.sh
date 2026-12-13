@@ -61,6 +61,7 @@ serial_log="$work/serial.log"
 host_metrics="$work/qemu-host-metrics.log"
 monitor_socket="$work/qemu-monitor.sock"
 screenshot="$artifact_dir/VEYRA-QEMU-GUI.ppm"
+qemu_start_epoch=$(date +%s)
 qemu-system-x86_64 \
     -machine q35,accel=tcg \
     -cpu max \
@@ -137,14 +138,39 @@ save_diagnostics() {
     [ ! -f "$serial_log" ] || cp "$serial_log" "$artifact_dir/VEYRA-QEMU-serial.log"
     [ ! -f "$host_metrics" ] || cp "$host_metrics" "$artifact_dir/VEYRA-QEMU-host-metrics.txt"
     [ ! -f "$work/qemu.stderr" ] || cp "$work/qemu.stderr" "$artifact_dir/VEYRA-QEMU-stderr.log"
+    if [ -r /proc/meminfo ] && [ -r /proc/stat ]; then
+        host_cpu_before=$(awk '/^cpu / { idle=$5+$6; total=0; for (i=2; i<=NF; i++) total+=$i; print total, idle }' /proc/stat)
+        sleep 1
+        host_cpu_after=$(awk '/^cpu / { idle=$5+$6; total=0; for (i=2; i<=NF; i++) total+=$i; print total, idle }' /proc/stat)
+        set -- $host_cpu_before
+        host_total_before=$1
+        host_idle_before=$2
+        set -- $host_cpu_after
+        host_total_after=$1
+        host_idle_after=$2
+        {
+            echo "Host_metrics_sampled_at_UTC=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            awk '/MemTotal:/ { total=$2 } /MemAvailable:/ { available=$2 } END {
+                printf "Host_RAM_total_kB=%d\nHost_RAM_available_kB=%d\nHost_RAM_used_kB=%d\n", total, available, total-available
+            }' /proc/meminfo
+            awk -v total_before="$host_total_before" -v idle_before="$host_idle_before" \
+                -v total_after="$host_total_after" -v idle_after="$host_idle_after" \
+                'BEGIN { delta=total_after-total_before; busy=(delta>0 ? (delta-(idle_after-idle_before))*100/delta : 0); printf "Host_CPU_busy_percent_over_1s=%.1f\n", busy }'
+            echo "NOTE=Host-wide system measurements, separate from guest RAM/CPU and QEMU process RSS/CPU."
+        } > "$artifact_dir/VEYRA-QEMU-host-system-metrics.txt"
+    fi
 }
 
 # Wait for the guest-side report, which checks the live user, greetd config,
 # compositor process, Wayland socket, panel, dock, notifications and DRM output.
 deadline=$(( $(date +%s) + 900 ))
+graphical_ready_epoch=
 while [ "$(date +%s)" -lt "$deadline" ]; do
-    if grep -q 'VEYRA_GRAPHICAL_SESSION_RESULT=PASS' "$serial_log" 2>/dev/null \
-        && grep -q 'VEYRA_GRAPHICAL_SESSION_REPORT_END' "$serial_log" 2>/dev/null; then
+    if [ -z "$graphical_ready_epoch" ] \
+        && grep -q 'VEYRA_GRAPHICAL_SESSION_RESULT=PASS' "$serial_log" 2>/dev/null; then
+        graphical_ready_epoch=$(date +%s)
+    fi
+    if grep -q 'VEYRA_GRAPHICAL_SESSION_REPORT_END' "$serial_log" 2>/dev/null; then
         break
     fi
     if grep -q 'VEYRA_GRAPHICAL_SESSION_RESULT=FAIL' "$serial_log" 2>/dev/null; then
@@ -170,6 +196,16 @@ if ! grep -q 'VEYRA_GRAPHICAL_SESSION_REPORT_END' "$serial_log" 2>/dev/null; the
     save_diagnostics
     exit 1
 fi
+
+if [ -z "$graphical_ready_epoch" ]; then
+    echo "Guest completed its report without a graphical-ready timestamp." >&2
+    save_diagnostics
+    exit 1
+fi
+graphical_startup_seconds=$((graphical_ready_epoch - qemu_start_epoch))
+printf 'QEMU_graphical_session_startup_seconds=%s\n' \
+    "$graphical_startup_seconds" \
+    | tee "$artifact_dir/VEYRA-QEMU-startup-time.txt"
 
 # Capture and inspect the guest's actual VNC framebuffer. A text login prompt
 # cannot pass the separate in-guest compositor/client readiness checks above.
@@ -261,4 +297,4 @@ fi
 save_diagnostics
 cat "$artifact_dir/VEYRA-QEMU-host-metrics.txt"
 echo "QEMU graphical-session smoke test passed with a connected display, Wayland socket, greetd, labwc, panel, dock, notifications, and rendered framebuffer."
-grep -E 'VEYRA_GRAPHICAL_SESSION_RESULT=|VEYRA_GRAPHICAL_CHECK_|Guest_RAM_|Guest_CPU_|QEMU_CPU_frequency|DDR3L_|Top_processes|^ *[0-9]+ ' "$artifact_dir/VEYRA-QEMU-serial.log" | tail -50
+grep -E 'VEYRA_GRAPHICAL_SESSION_RESULT=|VEYRA_GRAPHICAL_CHECK_|Guest_RAM_|Guest_CPU_|QEMU_CPU_frequency|Physical_RAM_|Top_processes|^ *[0-9]+ ' "$artifact_dir/VEYRA-QEMU-serial.log" | tail -50

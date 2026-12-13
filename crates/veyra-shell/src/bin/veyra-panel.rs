@@ -2,6 +2,7 @@ use gtk::prelude::*;
 use gtk::{Application, Box as GtkBox, Button, Label, MenuButton, Orientation, Popover};
 use std::cell::Cell;
 use std::collections::HashMap;
+use std::rc::Rc;
 use std::sync::mpsc;
 use std::time::Duration;
 use veyra_appearance::{
@@ -262,15 +263,16 @@ fn build_panel(application: &Application, first_activation: bool) {
     });
 
     let clock_for_tick = clock.clone();
-    let clock_format = Cell::new(settings.clock_format);
+    let clock_format = Rc::new(Cell::new(settings.clock_format));
+    let clock_format_for_tick = Rc::clone(&clock_format);
     gtk::glib::timeout_add_seconds_local(30, move || {
-        update_clock(&clock_for_tick, clock_format.get());
+        update_clock(&clock_for_tick, clock_format_for_tick.get());
         gtk::glib::ControlFlow::Continue
     });
 
     if first_activation {
         let clock_for_settings = clock.clone();
-        let clock_format_for_settings = clock_format.clone();
+        let clock_format_for_settings = Rc::clone(&clock_format);
         let resources_for_settings = resources.clone();
         watch_settings(application, move |settings: DesktopSettings| {
             clock_format_for_settings.set(settings.clock_format);
