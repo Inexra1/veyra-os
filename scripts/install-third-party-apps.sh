@@ -1,7 +1,7 @@
 #!/bin/sh
 # Install the optional, pinned education/productivity/browser application set.
-# The base live image remains small; this action is explicit and uses APT to
-# resolve each vendor package's dependencies from Debian 13 Trixie.
+# The base live image remains small; this action is explicit. APT resolves
+# Debian dependencies and Brave's keyring from its source-scoped stable repo.
 set -eu
 
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
@@ -23,7 +23,7 @@ fi
     exit 1
 }
 
-for required_tool in apt-get dpkg dpkg-deb python3 sha256sum wc tr; do
+for required_tool in apt-get dpkg dpkg-deb python3 sha256sum wc tr curl install grep readlink; do
     command -v "$required_tool" >/dev/null 2>&1 || {
         echo "$required_tool is required." >&2
         exit 127
@@ -42,6 +42,12 @@ for app in wordcraft gridcraft deckcraft bluej brave; do
         exit 1
     }
 done
+
+BRAVE_KEYRING="$PACKAGE_DIR/brave-browser-archive-keyring.gpg"
+[ -s "$BRAVE_KEYRING" ] || {
+    echo "Missing $BRAVE_KEYRING. First run: sh scripts/prepare-third-party-apps.sh" >&2
+    exit 1
+}
 
 while IFS="$(printf '\t')" read -r app expected_sha expected_size package_name version_prefix; do
     [ -n "$app" ] || continue
@@ -82,6 +88,7 @@ EOF
 if [ "${VEYRA_CONFIRM_INSTALL:-}" != yes ]; then
     printf '%s\n' \
         "This installs WordCraft, GridCraft, DeckCraft, BlueJ, Brave and Debian's default-jdk." \
+        "Brave's official APT source will be enabled with a source-scoped signing key for updates." \
         "The applications are optional and will use their normal upstream package maintainers." \
         "Continue? [y/N] "
     IFS= read -r answer || answer=
@@ -93,10 +100,13 @@ fi
 
 set -- "$PACKAGE_DIR"/wordcraft.deb "$PACKAGE_DIR"/gridcraft.deb \
     "$PACKAGE_DIR"/deckcraft.deb "$PACKAGE_DIR"/bluej.deb "$PACKAGE_DIR"/brave.deb
+sh "$ROOT/scripts/configure-brave-apt-source.sh" "$BRAVE_KEYRING"
+keyring_sha=$(sha256sum "$BRAVE_KEYRING" | awk '{print $1}')
+printf 'Brave repository keyring SHA256=%s\n' "$keyring_sha"
 apt-get update
 DEBIAN_FRONTEND=noninteractive apt-get install --yes default-jdk "$@"
 
 printf '\nOptional application install complete. Installed package versions:\n'
 dpkg-query --show --showformat='${Package}\t${Version}\n' \
-    default-jdk wordcraft gridcraft deckcraft bluej brave-browser
+    default-jdk wordcraft gridcraft deckcraft bluej brave-browser brave-keyring
 printf '\nLicense and third-party attribution documents are installed under /usr/share/doc.\n'

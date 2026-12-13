@@ -15,14 +15,24 @@ run_logged() {
 
 log "VEYRA_THIRD_PARTY_INTEGRATION"
 log "Base image: Debian 13 Trixie (debian:trixie-slim)"
-log "Install mode: official pinned local .deb files plus Debian APT dependency resolution"
+log "Install mode: pinned official local .deb files, Debian dependencies and Brave's source-scoped stable APT repository"
 log ""
 
 run_logged apt-get update
 DEBIAN_FRONTEND=noninteractive run_logged apt-get install --yes \
     default-jdk gcc pkg-config libglib2.0-dev python3 desktop-file-utils \
     xvfb xauth dbus-daemon procps util-linux time fonts-dejavu-core \
-    mesa-vulkan-drivers libegl1 libgl1 libgbm1 libgtk-3-0t64 libnss3 libasound2t64 \
+    mesa-vulkan-drivers libegl1 libgl1 libgbm1 libgtk-3-0t64 libnss3 libasound2t64
+
+[ -s /packages/brave-browser-archive-keyring.gpg ] || {
+    log "FAIL: prepared Brave repository keyring is missing."
+    exit 1
+}
+sh /tmp/configure-brave-apt-source.sh /packages/brave-browser-archive-keyring.gpg
+keyring_sha=$(sha256sum /packages/brave-browser-archive-keyring.gpg | awk '{print $1}')
+log "BRAVE_REPOSITORY_KEYRING_SHA256=$keyring_sha"
+run_logged apt-get update
+DEBIAN_FRONTEND=noninteractive run_logged apt-get install --yes \
     /packages/wordcraft.deb /packages/gridcraft.deb /packages/deckcraft.deb \
     /packages/bluej.deb /packages/brave.deb
 
@@ -90,7 +100,7 @@ for app in manifest["apps"]:
 PY
 
 log ""
-log "APT resolved and installed Debian dependencies; the install did not rely on an unpinned vendor APT repository."
+log "APT resolved Debian dependencies and Brave's brave-keyring package from the official stable source."
 log "OpenJDK version and compile/run smoke test:"
 run_logged java -version
 JAVA_TEST_DIR=/tmp/veyra-java-smoke
@@ -237,10 +247,16 @@ for source in /etc/apt/sources.list.d/*brave* /etc/apt/sources.list.d/*Brave*; d
         exit 1
     }
 done
+if [ -e /etc/apt/trusted.gpg.d/brave-browser-release.gpg ] \
+    || [ -L /etc/apt/trusted.gpg.d/brave-browser-release.gpg ]; then
+    log "FAIL: Brave's signing key remains globally trusted; expected only the source-scoped Signed-By key."
+    exit 1
+fi
+log "BRAVE_KEYRING_SCOPE=repository-only"
 
 log ""
 log "Installed package versions and Debian OpenJDK package:"
 run_logged dpkg-query --show --showformat='${Package}\t${Version}\t${Architecture}\n' \
-    default-jdk wordcraft gridcraft deckcraft bluej brave-browser
+    default-jdk wordcraft gridcraft deckcraft bluej brave-browser brave-keyring
 log "VEYRA_THIRD_PARTY_INTEGRATION_RESULT=PASS"
 log "NOTE=This clean-container test validates package installation, notices, GIO desktop discovery/launch requests, basic process startup and resource samples. It does not validate full interactive document workflows or physical-hardware graphics."

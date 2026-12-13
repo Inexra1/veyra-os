@@ -20,6 +20,7 @@ docker run --rm --pull=always \
     --volume "$REPORT_DIR:/tmp/veyra-report" \
     --volume "$ROOT/packaging/third-party-apps.json:/tmp/third-party-apps.json:ro" \
     --volume "$ROOT/scripts/test-third-party-apps-in-container.sh:/tmp/test-third-party-apps.sh:ro" \
+    --volume "$ROOT/scripts/configure-brave-apt-source.sh:/tmp/configure-brave-apt-source.sh:ro" \
     --volume "$ROOT/crates/veyra-launcher-core:/tmp/launcher-core:ro" \
     debian:trixie-slim bash /tmp/test-third-party-apps.sh \
     > >(tee "$LOG") 2>&1

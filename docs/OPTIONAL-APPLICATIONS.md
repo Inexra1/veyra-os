@@ -9,15 +9,22 @@ sh scripts/prepare-third-party-apps.sh
 sudo sh scripts/install-third-party-apps.sh
 ```
 
-The first command downloads only the pinned official GitHub release assets in
+The first command downloads the pinned official GitHub release assets in
 [`packaging/third-party-apps.json`](../packaging/third-party-apps.json), checks
 the committed SHA-256 digest and byte size, and checks each Debian package's
-name, version and architecture. It stores files below the ignored `target/`
-directory. It does not install anything. The second command verifies the
-cached hashes again, asks for confirmation, installs Debian's `default-jdk`,
-and lets APT resolve each vendor package's declared dependencies and
-recommendations. It requires a working Debian APT configuration and network
-access. The optional bundle is not built into the live ISO by default.
+name, version and architecture. It also stages Brave's official APT archive
+keyring below the ignored `target/` directory and records that file's SHA-256
+for diagnostics. No packages are installed by this command.
+
+The second command verifies the cached app-package hashes again, asks for
+confirmation, installs Debian's `default-jdk`, configures Brave's stable APT
+source with a repository-scoped `Signed-By` keyring, and lets APT resolve the
+vendor dependencies. The Brave keyring is fetched from Brave's official HTTPS
+endpoint; it is not yet pinned by a committed checksum, but APT validates
+repository metadata against it after bootstrap. This adds the official Brave
+source for future browser updates. The installer requires working Debian APT
+configuration and network access. The optional bundle is not built into the
+live ISO by default.
 
 After installation, the applications' official desktop entries are discovered
 by Veyra Launcher and can be pinned in **Veyra Settings → Dock favourites**.
@@ -52,22 +59,27 @@ actual release package control data and Debian 13 dependency resolution are
 checked by CI, rather than inferred from the source metadata alone. BlueJ's
 pinned official package bundles a JDK and JavaFX distribution; the separate
 `default-jdk` package supplies the system Java compiler and runtime. Brave's
-package control metadata, installation effects, and signed APT source scope are
-reported by the integration job.
+pinned browser package requires `brave-keyring`; APT resolves that supporting
+package from Brave's stable repository after the integration test installs its
+source-scoped keyring. The keyring package version is currently resolved by
+APT rather than pinned in the app manifest. Brave's package control metadata,
+installation effects, and signed APT source scope are reported by the
+integration job.
 
 ## Verification performed by CI
 
 The `optional-apps` job in Rust CI is configured to run in a clean
 `debian:trixie-slim` container. It records package dependency fields and
 installed versions, checks all manifest-listed license/notice files and desktop
-entries, validates desktop
-files, compiles and runs a small OpenJDK program, compiles Veyra's GLib/GIO
-application-catalog bridge, and exercises catalog discovery and launch requests
-for all five vendor apps. It then checks that the four GTK/Java desktop
-programs remain alive in a temporary Xvfb session and runs Brave's local
-headless renderer. GNU `time` reports per-app peak RSS and elapsed smoke-test
-time; these are CI-container measurements, **not** target-laptop benchmarks.
-The report and console log are uploaded even when a test fails.
+entries, validates desktop files, compiles and runs a small OpenJDK program,
+compiles Veyra's GLib/GIO application-catalog bridge, and exercises catalog
+discovery and launch requests for all five vendor apps. It also checks that the
+Brave repository uses `Signed-By` and that its key is not left globally trusted.
+The job then checks that the four GTK/Java desktop programs remain alive in a
+temporary Xvfb session and runs Brave's local headless renderer. GNU `time`
+reports per-app peak RSS and elapsed smoke-test time; these are CI-container
+measurements, **not** target-laptop benchmarks. The report and console log are
+uploaded even when a test fails.
 
 The SHA-256 values were recorded from official GitHub release-asset metadata
 and are checked against downloaded bytes. This workflow does not currently

@@ -1,7 +1,7 @@
 #!/bin/sh
-# Download only the five pinned x86_64 Debian assets in the reviewed manifest.
-# Every archive is checked against a committed SHA-256 from GitHub's official
-# release-asset metadata before it can be used for installation or CI tests.
+# Download the five pinned x86_64 Debian assets and Brave's official APT key.
+# App archives are checked against committed GitHub release-asset hashes; the
+# keyring is fetched over HTTPS and its digest is logged for diagnostics.
 set -eu
 
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
@@ -76,4 +76,22 @@ PY
 )
 EOF
 
-echo "Verified third-party Debian packages are staged in $OUTPUT_DIR. No packages have been installed."
+KEYRING_DESTINATION="$OUTPUT_DIR/brave-browser-archive-keyring.gpg"
+KEYRING_TEMPORARY="$KEYRING_DESTINATION.part.$$"
+KEYRING_URL=https://brave-browser-apt-release.s3.brave.com/brave-browser-archive-keyring.gpg
+rm -f "$KEYRING_DESTINATION" "$KEYRING_TEMPORARY"
+echo "Downloading Brave's official stable APT signing keyring over HTTPS."
+"$CURL" --fail --location --retry 3 --retry-delay 2 \
+    --connect-timeout 20 --max-time 120 \
+    --output "$KEYRING_TEMPORARY" "$KEYRING_URL"
+[ -s "$KEYRING_TEMPORARY" ] || {
+    echo "Brave's official APT keyring download is empty." >&2
+    rm -f "$KEYRING_TEMPORARY"
+    exit 1
+}
+mv "$KEYRING_TEMPORARY" "$KEYRING_DESTINATION"
+keyring_size=$(wc -c < "$KEYRING_DESTINATION" | tr -d ' ')
+keyring_sha=$(sha256sum "$KEYRING_DESTINATION" | awk '{print $1}')
+printf 'STAGED_BRAVE_KEYRING=%s SIZE_BYTES=%s SHA256=%s\n' \
+    "$KEYRING_DESTINATION" "$keyring_size" "$keyring_sha"
+echo "Pinned third-party Debian packages and the downloaded Brave repository keyring are staged in $OUTPUT_DIR. No packages have been installed."

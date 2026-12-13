@@ -8,6 +8,7 @@ use gtk::gdk::Display;
 use gtk::gio;
 use gtk::prelude::*;
 use gtk::{Application, CssProvider, Settings};
+use std::cell::RefCell;
 use std::fs::{self, OpenOptions};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};

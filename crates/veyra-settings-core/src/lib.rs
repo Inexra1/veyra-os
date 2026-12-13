@@ -312,20 +312,26 @@ mod tests {
 
     #[test]
     fn reduce_motion_disables_optional_transition_without_erasing_preferences() {
-        let mut settings = DesktopSettings::default();
-        settings.button_feedback = EffectLevel::Full;
+        let settings = DesktopSettings {
+            button_feedback: EffectLevel::Full,
+            ..DesktopSettings::default()
+        };
         assert!(settings.hover_transition_enabled());
-        settings.reduce_motion = true;
+        let reduced_motion_settings = DesktopSettings {
+            reduce_motion: true,
+            ..settings.clone()
+        };
 
-        let effective = settings.effective();
+        let effective = reduced_motion_settings.effective();
         assert_eq!(settings.button_feedback, EffectLevel::Full);
+        assert_eq!(reduced_motion_settings.button_feedback, EffectLevel::Full);
         assert_eq!(effective.window_open_close, EffectLevel::Off);
         assert_eq!(effective.minimize_restore, EffectLevel::Off);
         assert_eq!(effective.workspace_transition, EffectLevel::Off);
         assert_eq!(effective.dock_magnification, EffectLevel::Off);
         assert!(!effective.animated_wallpaper);
         assert_eq!(effective.button_feedback, EffectLevel::Full);
-        assert!(!settings.hover_transition_enabled());
+        assert!(!reduced_motion_settings.hover_transition_enabled());
     }
 
     #[test]

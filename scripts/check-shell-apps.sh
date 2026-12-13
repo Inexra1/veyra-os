@@ -37,4 +37,15 @@ grep -q veyra-installer "$repo_root/packaging/build-deb.sh" || {
     exit 1
 }
 
+grep -q 'Signed-By: /usr/share/keyrings/brave-browser-archive-keyring.gpg' \
+    "$repo_root/scripts/configure-brave-apt-source.sh" || {
+    echo "Brave's APT key is not scoped to its official repository" >&2
+    exit 1
+}
+
+grep -q configure-brave-apt-source.sh "$repo_root/scripts/install-third-party-apps.sh" || {
+    echo "optional installer does not configure Brave's source-scoped keyring" >&2
+    exit 1
+}
+
 echo "Veyra shell and installer integration manifest checks passed."
