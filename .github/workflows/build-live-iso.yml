@@ -74,7 +74,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install --yes \
             build-essential gcc pkg-config dpkg-dev \
-            squashfs-tools xorriso qemu-system-x86 \
+            squashfs-tools xorriso qemu-system-x86 qemu-utils \
             libglib2.0-dev libgtk-4-dev libwayland-dev wayland-protocols \
             meson ninja-build
 
