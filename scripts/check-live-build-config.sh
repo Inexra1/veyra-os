@@ -37,7 +37,15 @@ grep -q 'greetd-config.toml.autologin.example' "$ROOT/packaging/build-deb.sh" ||
 }
 
 # Keep the live boot username, greetd substitution and documented template aligned.
-grep -q -- '--bootappend-live .*username=user' "$ROOT/scripts/build-live-image.sh" || {
+BUILD_SCRIPT="$ROOT/scripts/build-live-image.sh"
+for required_option in --ignore-system-defaults --mode\ debian --distribution\ stable --mirror-bootstrap --mirror-chroot --mirror-binary; do
+    grep -Fq -- "$required_option" "$BUILD_SCRIPT" || {
+        echo "Live build script is missing required Debian isolation option: $required_option" >&2
+        exit 1
+    }
+done
+
+grep -q -- '--bootappend-live .*username=user' "$BUILD_SCRIPT" || {
     echo "Live boot configuration must use the Debian live username 'user'." >&2
     exit 1
 }
