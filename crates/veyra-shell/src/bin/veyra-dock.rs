@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::mpsc;
 use std::time::Duration;
-use veyra_appearance::{config_dir, load_settings, watch_settings, DesktopSettings, DockDensity};
+use veyra_appearance::{config_dir, load_settings, watch_settings, DockDensity};
 use veyra_launcher_core::{AppCatalog, AppEntry};
 use veyra_shell::{
     activate_application, configure_dock, shell_window, spawn_toplevel_monitor, RunningWindow,
@@ -145,7 +145,10 @@ fn build_dock(application: &Application) {
                     settings_for_pins.borrow().dock_density,
                 );
             });
-            application.connect_shutdown(move |_| drop(monitor));
+            let monitor_for_shutdown = monitor.clone();
+            application.connect_shutdown(move |_| {
+                monitor_for_shutdown.cancel();
+            });
         }
     }
 }
