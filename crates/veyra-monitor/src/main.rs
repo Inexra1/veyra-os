@@ -7,7 +7,6 @@ use std::cell::Cell;
 use std::fs;
 use std::process::Command;
 use std::rc::Rc;
-use std::time::Duration;
 
 const APP_ID: &str = "org.veyra.Monitor";
 
