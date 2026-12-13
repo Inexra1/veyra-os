@@ -22,6 +22,7 @@ on:
       - "packaging/**"
       - "scripts/veyra-session"
       - "scripts/build-live-image.sh"
+      - "scripts/run-with-github-diagnostics.sh"
       - "scripts/check-live-build-config.sh"
       - "scripts/verify-live-image.sh"
       - "scripts/test-live-kernel-boot.sh"
@@ -47,6 +48,7 @@ on:
       - "packaging/**"
       - "scripts/veyra-session"
       - "scripts/build-live-image.sh"
+      - "scripts/run-with-github-diagnostics.sh"
       - "scripts/check-live-build-config.sh"
       - "scripts/verify-live-image.sh"
       - "scripts/test-live-kernel-boot.sh"
@@ -97,7 +99,7 @@ jobs:
           rustup default stable
 
       - name: Build Veyra Debian application package
-        run: sh packaging/build-deb.sh
+        run: bash scripts/run-with-github-diagnostics.sh package sh packaging/build-deb.sh
 
       - name: Validate live-build configuration policy
         run: |

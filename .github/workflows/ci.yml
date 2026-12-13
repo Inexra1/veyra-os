@@ -23,7 +23,7 @@ jobs:
         run: |
           for script in scripts/*.sh; do
             case "$script" in
-              scripts/test-third-party-apps.sh|scripts/test-third-party-apps-in-container.sh) bash -n "$script" ;;
+              scripts/test-third-party-apps.sh|scripts/test-third-party-apps-in-container.sh|scripts/run-with-github-diagnostics.sh) bash -n "$script" ;;
               *) sh -n "$script" ;;
             esac
           done
@@ -67,21 +67,23 @@ jobs:
         run: cargo fmt --all -- --check
 
       - name: Run Clippy
-        run: cargo clippy --workspace --all-targets -- -D warnings
+        run: bash scripts/run-with-github-diagnostics.sh clippy cargo clippy --workspace --all-targets -- -D warnings
 
       - name: Run tests
-        run: cargo test --workspace
+        run: bash scripts/run-with-github-diagnostics.sh tests cargo test --workspace
 
       - name: Build workspace
-        run: cargo build --workspace
+        run: bash scripts/run-with-github-diagnostics.sh workspace cargo build --workspace
 
       - name: Build Debian package
         run: |
-          sh packaging/build-deb.sh
+          set -euo pipefail
+          bash scripts/run-with-github-diagnostics.sh package sh packaging/build-deb.sh
           package=$(find target -maxdepth 1 -name 'veyra-desktop_*.deb' -print -quit)
           test -n "$package"
           dpkg-deb --info "$package"
           dpkg-deb --contents "$package"
+        shell: bash
 
   optional-apps:
     name: Verify optional official application packages
@@ -92,7 +94,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Download, install and smoke-test pinned vendor packages
-        run: bash scripts/test-third-party-apps.sh
+        run: bash scripts/run-with-github-diagnostics.sh optional-apps bash scripts/test-third-party-apps.sh
 
       - name: Upload package, license and resource diagnostics
         if: always()
