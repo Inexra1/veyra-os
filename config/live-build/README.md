@@ -11,7 +11,7 @@ required by the selected Debian release. From the repository root:
 
 ```sh
 sh packaging/build-deb.sh
-sh scripts/build-live-image.sh
+sudo sh scripts/build-live-image.sh
 ```
 
 The script creates its working tree under `target/live-build`, copies the
