@@ -194,7 +194,7 @@ fn storage_review_notes(device: &Value) -> Vec<String> {
     if device.get("ro").and_then(Value::as_bool) == Some(true) {
         notes.push("Device is reported read-only.".to_owned());
     }
-    if children.iter().any(|partition| has_mountpoint(partition)) {
+    if children.iter().any(has_mountpoint) {
         notes.push("One or more partitions are mounted; manual review is required.".to_owned());
     }
     if children.iter().any(|partition| {
@@ -239,7 +239,7 @@ fn storage_review_notes(device: &Value) -> Vec<String> {
         partition
             .get("fstype")
             .and_then(Value::as_str)
-            .map_or(true, str::is_empty)
+            .is_none_or(str::is_empty)
     }) {
         notes.push("Unknown partition metadata present; do not assume it is unused.".to_owned());
     }
