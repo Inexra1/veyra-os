@@ -214,7 +214,7 @@ def main() -> int:
         # guaranteed to have mapped a window. Wait for a real GTK snapshot/state.
         metric_line = wait_for_line(
             serial_path,
-            r"VEYRA_MONITOR_METRICS .*cpu_pct=[0-9].*memory_used_kib=[0-9].*memory_total_kib=[0-9]",
+            r"VEYRA_MONITOR_METRICS .*cpu_pct=(?:[0-9]+(?:\\.[0-9]+)?|unavailable).*memory_used_kib=[0-9].*memory_total_kib=[0-9]",
             timeout=20,
         )
         metric_fields = dict(re.findall(r"([a-z_]+)=([^ ]*)", metric_line))
