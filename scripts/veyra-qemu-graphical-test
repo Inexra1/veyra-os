@@ -270,6 +270,7 @@ launch_monitor() {
         XDG_RUNTIME_DIR="$runtime_dir" WAYLAND_DISPLAY="$wayland_display" \
         DBUS_SESSION_BUS_ADDRESS="$dbus_address" \
         XDG_SESSION_TYPE=wayland XDG_SESSION_DESKTOP=veyra XDG_CURRENT_DESKTOP=Veyra \
+        GTK_A11Y=none GSK_RENDERER=cairo \
         VEYRA_MONITOR_TEST_MODE=1 /usr/bin/veyra-monitor >/dev/console 2>&1 &
     monitor_runner_pid=$!
     monitor_app_pid=
