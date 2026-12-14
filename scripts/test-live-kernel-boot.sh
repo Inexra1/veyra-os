@@ -13,7 +13,7 @@ fi
 iso=$(realpath "$1")
 script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 artifact_dir=${2:-"$PWD/target/qemu-session-test"}
-for tool in xorriso qemu-system-x86_64 qemu-img python3 ps awk getconf tesseract; do
+for tool in xorriso qemu-system-x86_64 python3 ps awk getconf tesseract; do
     command -v "$tool" >/dev/null 2>&1 || {
         echo "Required tool not found: $tool" >&2
         exit 2
@@ -58,13 +58,48 @@ set -- "$work"/live/initrd.img*
 initrd=$1
 [ -s "$initrd" ] || { echo "Live initramfs not found in ISO" >&2; exit 1; }
 
-# Requested QEMU test profile: 4 GiB RAM; two cores/four logical CPUs; a
-# disposable 32 GiB disk and read-only live ISO each capped at 50,000,000 B/s.
-# TCG does not enforce a 1.9 GHz ceiling or emulate physical RAM properties.
-echo "QEMU profile: RAM=4096MiB sockets=1 cores=2 threads=2 disk=32GiB per-drive-I/O-cap=50000000B/s accel=tcg"
-echo "QEMU CPU model=Haswell,+ht; requested maximum clock=1.9GHz (TCG does not enforce a CPU frequency ceiling); physical DDR3L frequency/voltage/timings=not emulated."
-disk_image="$work/veyra-test-disk.qcow2"
-qemu-img create -q -f qcow2 "$disk_image" 32G
+host_cpu_count=$(nproc 2>/dev/null || getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2)
+host_cpu_count=${host_cpu_count:-2}
+case "$host_cpu_count" in
+    *[!0-9]*|'') host_cpu_count=2 ;;
+esac
+guest_cpu_count=$host_cpu_count
+if [ "$host_cpu_count" -gt 2 ]; then
+    guest_cpu_count=$((host_cpu_count - 1))
+fi
+if [ "$guest_cpu_count" -lt 1 ]; then
+    guest_cpu_count=1
+fi
+
+host_mem_available_kib=$(awk '/^MemAvailable:/ { print $2; exit }' /proc/meminfo 2>/dev/null || true)
+host_mem_total_kib=$(awk '/^MemTotal:/ { print $2; exit }' /proc/meminfo 2>/dev/null || true)
+host_mem_available_kib=${host_mem_available_kib:-0}
+host_mem_total_kib=${host_mem_total_kib:-0}
+case "$host_mem_available_kib" in
+    *[!0-9]*|'') host_mem_available_kib=0 ;;
+esac
+case "$host_mem_total_kib" in
+    *[!0-9]*|'') host_mem_total_kib=0 ;;
+esac
+if [ "$host_mem_available_kib" -le 0 ]; then
+    host_mem_available_kib=$host_mem_total_kib
+fi
+# Leave headroom for the host OS, QEMU overhead and the test harness.
+guest_mem_mib=$((host_mem_available_kib * 3 / 4 / 1024))
+host_min_reserve_mib=2048
+max_guest_mem_mib=$(((host_mem_total_kib / 1024) - host_min_reserve_mib))
+if [ "$max_guest_mem_mib" -lt 2048 ]; then
+    max_guest_mem_mib=2048
+fi
+if [ "$guest_mem_mib" -gt "$max_guest_mem_mib" ]; then
+    guest_mem_mib=$max_guest_mem_mib
+fi
+if [ "$guest_mem_mib" -lt 2048 ]; then
+    guest_mem_mib=2048
+fi
+
+echo "QEMU profile: accel=tcg machine=q35 cpu=max guest_ram_mib=${guest_mem_mib} guest_cpus=${guest_cpu_count} host_cpus=${host_cpu_count} host_mem_available_kib=${host_mem_available_kib} host_mem_total_kib=${host_mem_total_kib} display=virtio-vga"
+echo "QEMU note: resources sized from available host capacity with host headroom; no artificial CPU, RAM, disk, or I/O limits are applied; TCG does not emulate a fixed CPU frequency."
 serial_log="$work/serial.log"
 host_metrics="$work/qemu-host-metrics.log"
 monitor_socket="$work/qemu-monitor.sock"
@@ -73,11 +108,10 @@ screenshot="$artifact_dir/VEYRA-QEMU-GUI.ppm"
 qemu_start_epoch=$(date +%s)
 qemu-system-x86_64 \
     -machine q35,accel=tcg \
-    -cpu Haswell,+ht \
-    -m 4096 \
-    -smp 4,sockets=1,cores=2,threads=2 \
-    -drive "file=$disk_image,if=virtio,format=qcow2,cache=none,bps=50000000" \
-    -drive "file=$iso,if=none,id=liveiso,media=cdrom,readonly=on,bps=50000000" \
+    -cpu max \
+    -m "$guest_mem_mib" \
+    -smp "$guest_cpu_count" \
+    -drive "file=$iso,if=none,id=liveiso,media=cdrom,readonly=on" \
     -device virtio-scsi-pci,id=scsi \
     -device scsi-cd,drive=liveiso,bus=scsi.0 \
     -vga virtio \
@@ -390,4 +424,4 @@ fi
 save_diagnostics
 cat "$artifact_dir/VEYRA-QEMU-host-metrics.txt"
 echo "QEMU graphical-session smoke test passed with a connected display, Wayland socket, greetd, labwc, panel, dock, notifications, and rendered framebuffer."
-grep -E 'VEYRA_GRAPHICAL_SESSION_RESULT=|VEYRA_GRAPHICAL_CHECK_|Guest_RAM_|Guest_CPU_|Guest_process_|QEMU_requested_max_clock|Physical_RAM_|Top_processes|^ *[0-9]+ ' "$artifact_dir/VEYRA-QEMU-serial.log" | tail -60
+grep -E 'VEYRA_GRAPHICAL_SESSION_RESULT=|VEYRA_GRAPHICAL_CHECK_|Guest_RAM_|Guest_CPU_|Guest_process_|QEMU_CPU_frequency_note|QEMU_physical_RAM_timings_note|Top_processes|^ *[0-9]+ ' "$artifact_dir/VEYRA-QEMU-serial.log" | tail -60

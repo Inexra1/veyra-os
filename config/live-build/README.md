@@ -74,9 +74,11 @@ llvmpipe driver segfaulted in the TCG virtual GPU; normal sessions retain GTK's
 default renderer selection. The test checks that labwc, panel, dock, Mako and
 the Wayland socket survive a continuous two-minute idle observation and that
 no related segmentation fault occurs. It then samples guest RAM and CPU, with
-host QEMU RSS and CPU measured separately. TCG does not enforce a 1.9 GHz
-frequency ceiling or emulate DDR3L timings or voltage. These are CI smoke-test
-measurements, not target-laptop benchmarks.
+host QEMU RSS and CPU measured separately. Guest resources are sized from the
+available host runner capacity with host headroom; the test does not apply an
+artificial CPU, RAM, disk, or I/O limit. TCG does not emulate a fixed guest CPU
+frequency or physical RAM timings. These are CI smoke-test measurements, not
+target-laptop benchmarks.
 
 The workflow writes `BUILD-INFO.txt` beside the ISO, including version,
 architecture, filename, size, SHA-256, source commit, and build time. The

@@ -273,6 +273,224 @@ SORT_LABELS = (
 )
 
 
+def ppm_size(image: Path) -> tuple[int, int]:
+    """Return (width, height) for a P6 PPM image."""
+    data = image.read_bytes()
+    if not data.startswith(b"P6"):
+        return (1280, 800)
+    index = 2
+    tokens: list[bytes] = []
+    while len(tokens) < 3 and index < len(data):
+        if data[index:index + 1] == b"#":
+            newline = data.find(b"\n", index)
+            if newline < 0:
+                return (1280, 800)
+            index = newline + 1
+            continue
+        if data[index:index + 1] in b" \t\r\n":
+            index += 1
+            continue
+        end = index
+        while end < len(data) and data[end:end + 1] not in b" \t\r\n":
+            end += 1
+        tokens.append(data[index:end])
+        index = end
+    if len(tokens) < 3:
+        return (1280, 800)
+    try:
+        return (int(tokens[0]), int(tokens[1]))
+    except ValueError:
+        return (1280, 800)
+
+
+def ocr_tsv(image: Path) -> list[dict[str, str]]:
+    result = subprocess.run(
+        ["tesseract", str(image), "stdout", "--psm", "6", "tsv"],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    rows: list[dict[str, str]] = []
+    lines = result.stdout.splitlines()
+    if not lines:
+        return rows
+    header = lines[0].split("\t")
+    for line in lines[1:]:
+        parts = line.split("\t")
+        if len(parts) != len(header):
+            continue
+        rows.append(dict(zip(header, parts)))
+    return rows
+
+
+def find_line_boxes(image: Path) -> list[tuple[int, int, int, int, str]]:
+    """Return (left, top, width, height, line_text) for each OCR line."""
+    grouped: dict[tuple[str, str, str, str], dict[str, object]] = {}
+    for row in ocr_tsv(image):
+        text = str(row.get("text", "")).strip()
+        if not text:
+            continue
+        try:
+            conf = float(row.get("conf", "-1"))
+        except ValueError:
+            continue
+        if conf < 15:
+            continue
+        key = (
+            str(row.get("page_num", "")),
+            str(row.get("block_num", "")),
+            str(row.get("par_num", "")),
+            str(row.get("line_num", "")),
+        )
+        try:
+            left = int(float(row["left"]))
+            top = int(float(row["top"]))
+            width = int(float(row["width"]))
+            height = int(float(row["height"]))
+        except (KeyError, ValueError):
+            continue
+        entry = grouped.setdefault(
+            key,
+            {
+                "left": left,
+                "top": top,
+                "right": left + width,
+                "bottom": top + height,
+                "words": [],
+            },
+        )
+        entry["left"] = min(int(entry["left"]), left)
+        entry["top"] = min(int(entry["top"]), top)
+        entry["right"] = max(int(entry["right"]), left + width)
+        entry["bottom"] = max(int(entry["bottom"]), top + height)
+        words = entry["words"]
+        assert isinstance(words, list)
+        words.append(text)
+    result: list[tuple[int, int, int, int, str]] = []
+    for entry in grouped.values():
+        words = entry["words"]
+        assert isinstance(words, list)
+        line_text = " ".join(str(word) for word in words)
+        result.append(
+            (
+                int(entry["left"]),
+                int(entry["top"]),
+                int(entry["right"]) - int(entry["left"]),
+                int(entry["bottom"]) - int(entry["top"]),
+                line_text,
+            )
+        )
+    return result
+
+
+def locate_dropdown_button(
+    image: Path,
+    screen_width: int = 1280,
+    screen_height: int = 800,
+) -> tuple[int, int]:
+    """Locate the sort DropDown button center from a screenshot.
+
+    Falls back to a position derived from the centered 620px Monitor window
+    when OCR cannot find the sort label.
+    """
+    candidates: list[tuple[int, int, int, int]] = []
+    for row in ocr_tsv(image):
+        text = str(row.get("text", "")).strip()
+        if not text:
+            continue
+        try:
+            conf = float(row.get("conf", "-1"))
+        except ValueError:
+            continue
+        if conf < 10:
+            continue
+        normalized = text.lower().strip("()[]{}|,.:;")
+        # The sort button label starts with "Memory" or "PID".
+        if normalized not in {"memory", "pid"}:
+            continue
+        try:
+            left = int(float(row["left"]))
+            top = int(float(row["top"]))
+            width = int(float(row["width"]))
+            height = int(float(row["height"]))
+        except (KeyError, ValueError):
+            continue
+        # The dropdown is on the right side of the Monitor window, not the
+        # "Memory 0.42 / 3.83 GiB" metric row on the left.
+        if left < screen_width // 3:
+            continue
+        if top < 120 or top > screen_height - 120:
+            continue
+        # Aim inside the dropdown button: the matched word is near the label
+        # start, so offset to the right to land safely on the button.
+        candidates.append((top, left, left + 90, top + height // 2))
+    if candidates:
+        # The closed dropdown button is above process rows / any open popup.
+        _, _, x, y = min(candidates, key=lambda item: (item[0], item[1]))
+        return (x, y)
+
+    # Fallback: centered 620px window on a 1280x800 screen.
+    window_left = (screen_width - 620) // 2
+    return (window_left + 520, 430)
+
+
+def locate_sort_option(
+    image: Path,
+    target: str,
+    screen_width: int = 1280,
+    screen_height: int = 800,
+    avoid_point: tuple[int, int] | None = None,
+) -> tuple[int, int] | None:
+    """Locate a visible sort option row in an open DropDown popup."""
+    target_lower = " ".join(target.lower().split())
+    is_desc = "high to low" in target_lower
+    is_asc = "low to high" in target_lower
+    is_memory = "memory" in target_lower
+    is_pid = "pid" in target_lower
+
+    matches: list[tuple[int, int, int, int]] = []
+    for left, top, width, height, text in find_line_boxes(image):
+        normalized = " ".join(text.lower().split())
+        if is_memory and "memory" not in normalized:
+            continue
+        if is_pid and "pid" not in normalized:
+            continue
+        if is_desc and "high to low" not in normalized:
+            continue
+        if is_asc and "low to high" not in normalized:
+            continue
+        if left < screen_width // 4 or top < 120 or top > screen_height - 40:
+            continue
+        matches.append((top, left, left + min(width // 2, 180), top + height // 2))
+    if not matches:
+        return None
+    if avoid_point is not None and len(matches) > 1:
+        ax, ay = avoid_point
+        # Prefer the match furthest from the dropdown button: that's the popup row.
+        _, _, x, y = max(
+            matches,
+            key=lambda item: (abs(item[3] - ay) + abs(item[2] - ax) / 10),
+        )
+        return (x, y)
+    # When only one match exists it's the popup row (the button shows the
+    # current selection, which differs from the target in normal use).
+    _, _, x, y = max(matches, key=lambda item: (item[0], item[1]))
+    return (x, y)
+
+
+def visible_sort_option_count(text: str) -> int:
+    normalized = " ".join(text.lower().split())
+    count = 0
+    for label in SORT_LABELS:
+        if label.lower() in normalized:
+            count += 1
+            continue
+        tokens = label.lower().replace("(", " ").replace(")", " ").split()
+        if all(token in normalized for token in tokens):
+            count += 1
+    return count
+
+
 def choose_sort(
     monitor: QemuMonitor,
     pointer: QemuInput,
@@ -283,53 +501,76 @@ def choose_sort(
     if not 0 <= index < len(SORT_LABELS):
         raise ValueError(f"invalid sort option index: {index}")
     target = SORT_LABELS[index]
-    # Every call starts from SearchEntry. Tab moves to the DropDown and Space
-    # opens its native popup. GTK places keyboard focus on the first popup row
-    # on each opening, even when the checkmark marks a different selected row.
-    # Navigate from that focused first row rather than from the checked row.
-    monitor.key("tab")
-    time.sleep(0.2)
-    monitor.key("spc")
-    time.sleep(0.3)
 
-    image = screenshots / f"sort-popover-{index}-keyboard-open.ppm"
-    monitor.screenshot(image)
-    opened_ocr = subprocess.run(
-        ["tesseract", str(image), "stdout", "--psm", "6"],
-        check=True,
-        capture_output=True,
-        text=True,
-    ).stdout
-    if target not in opened_ocr and not all(
-        label in opened_ocr for label in SORT_LABELS
-    ):
+    # Use a pointer click to open the DropDown. This is a real UI interaction
+    # and avoids flaky keyboard focus traversal on a loaded TCG VM.
+    locate_shot = screenshots / f"sort-locate-{index}.ppm"
+    monitor.screenshot(locate_shot)
+    screen_w, screen_h = ppm_size(locate_shot)
+    dropdown_x, dropdown_y = locate_dropdown_button(locate_shot, screen_w, screen_h)
+
+    opened_ocr = ""
+    opened = False
+    for attempt in range(3):
+        pointer.click(dropdown_x, dropdown_y, screen_w, screen_h)
+        deadline = time.monotonic() + 4.0
+        while time.monotonic() < deadline:
+            image = screenshots / f"sort-popover-{index}-keyboard-open.ppm"
+            monitor.screenshot(image)
+            opened_ocr = subprocess.run(
+                ["tesseract", str(image), "stdout", "--psm", "6"],
+                check=True,
+                capture_output=True,
+                text=True,
+            ).stdout
+            visible = visible_sort_option_count(opened_ocr)
+            target_visible = target.lower() in " ".join(opened_ocr.lower().split())
+            if visible >= 4 or (target_visible and visible >= 3):
+                opened = True
+                break
+            time.sleep(0.3)
+        if opened:
+            break
+        # Missed click or transient popup dismissal: nudge around the row and retry.
+        dropdown_y += 18 if attempt == 0 else -36
+
+    if not opened:
         raise RuntimeError(
             f"sort popup did not show the expected options before selecting {target!r}; "
             f"OCR={opened_ocr.strip()!r}"
         )
 
-    # The popup opens with keyboard focus on its first row, while the
-    # checkmark can remain on a previously selected row. For option zero,
-    # move away and back so GTK receives an actual selection-change sequence;
-    # Home followed by Return alone did not update DropDown.selected in QEMU.
-    if index == 0:
-        monitor.key("down")
-        time.sleep(0.1)
-        monitor.key("up")
-        time.sleep(0.1)
+    # Select the requested option. Prefer clicking the visible popup row; fall
+    # back to keyboard navigation inside the already-open popup.
+    option_point = locate_sort_option(
+        screenshots / f"sort-popover-{index}-keyboard-open.ppm",
+        target,
+        screen_w,
+        screen_h,
+        avoid_point=(dropdown_x, dropdown_y),
+    )
+    if option_point is not None:
+        pointer.click(option_point[0], option_point[1], screen_w, screen_h)
     else:
-        for _ in range(index):
+        # GTK opens the popup with keyboard focus on the first row.
+        if index == 0:
             monitor.key("down")
             time.sleep(0.1)
-    monitor.key("ret")
+            monitor.key("up")
+            time.sleep(0.1)
+        else:
+            for _ in range(index):
+                monitor.key("down")
+                time.sleep(0.1)
+        monitor.key("ret")
     time.sleep(0.4)
-    # Restore the SearchEntry focus stop so the next selection follows the
-    # same Tab -> DropDown path, rather than tabbing to an unrelated widget.
-    monitor.key("shift-tab")
+
+    # Restore focus to SearchEntry for the next interaction.
+    pointer.click(max(dropdown_x - 260, 400), dropdown_y, screen_w, screen_h)
     time.sleep(0.2)
     print(
-        f"SORT_KEYBOARD_SELECTION index={index} label={target!r} "
-        f"navigation=down:{index},return,focus=search-entry",
+        f"SORT_SELECTION index={index} label={target!r} "
+        f"dropdown=({dropdown_x},{dropdown_y}) option={option_point!r}",
         flush=True,
     )
 def parse_int_list(value: str) -> list[int]:

@@ -441,8 +441,8 @@ else
     report_check post_monitor_no_segfault PASS
 fi
 
-printf 'QEMU_requested_max_clock=1.9GHz_not_enforced_by_TCG\n'
-printf '%s\n' 'Physical_RAM_frequency_voltage_and_timings=not_emulated'
+printf '%s\n' 'QEMU_CPU_frequency_note=TCG_does_not_emulate_a_fixed_guest_CPU_frequency'
+printf '%s\n' 'QEMU_physical_RAM_timings_note=not_emulated'
 if [ "$failures" -eq 0 ]; then
     printf '%s\n' 'VEYRA_GRAPHICAL_SESSION_RESULT=PASS'
 else

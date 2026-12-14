@@ -27,11 +27,11 @@ greeter or `graphical.target` alone cannot pass. The guest reporter waits two
 minutes after session readiness before sampling guest RAM and CPU. Host QEMU
 RSS and CPU are sampled separately.
 
-The configured profile is 4 GiB RAM, two virtual CPU cores/four logical
-threads, and a disposable 32 GiB disk. QEMU caps each of that disk and the
-read-only ISO device at 50,000,000 bytes/s; the ISO cap applies to reads of the
-live root filesystem. QEMU TCG cannot enforce a 1.9 GHz frequency ceiling and
-does not emulate DDR3L voltage or memory timings. These are
+The QEMU test sizes guest RAM and vCPU count from the host resources
+available to the runner (leaving headroom for the host OS and test harness),
+uses QEMU TCG with virtio devices, and boots the live image without attaching
+an extra test disk or applying artificial CPU, RAM, disk, or I/O limits. TCG
+does not emulate a fixed guest CPU frequency or physical RAM timings. These are
 startup/settled-session smoke-test measurements, not physical-laptop results.
 
 This test boots the extracted kernel/initramfs directly. It **does not** test
