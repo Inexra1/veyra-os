@@ -2,6 +2,7 @@
 """Drive and capture Veyra Monitor in the live QEMU desktop via HMP input."""
 from __future__ import annotations
 
+import json
 import re
 import socket
 import subprocess
@@ -56,6 +57,48 @@ class QemuMonitor:
         self.command(f"screendump {path}")
         if not path.is_file() or path.stat().st_size < 1024:
             raise RuntimeError(f"QEMU screenshot was not created: {path}")
+
+    def close(self) -> None:
+        self.socket.close()
+
+
+class QemuInput:
+    """Send deterministic absolute pointer events through QEMU's QMP socket."""
+
+    def __init__(self, path: Path) -> None:
+        self.socket = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        self.socket.settimeout(10)
+        self.socket.connect(str(path))
+        self._read_message()
+        self._execute({"execute": "qmp_capabilities"})
+
+    def _read_message(self) -> dict[str, object]:
+        data = bytearray()
+        while b"\r\n" not in data:
+            chunk = self.socket.recv(4096)
+            if not chunk:
+                raise RuntimeError("QEMU QMP socket closed")
+            data.extend(chunk)
+        return json.loads(data.split(b"\r\n", 1)[0])
+
+    def _execute(self, command: dict[str, object]) -> dict[str, object]:
+        self.socket.sendall(json.dumps(command).encode() + b"\r\n")
+        while True:
+            response = self._read_message()
+            if "return" in response:
+                return response
+            if "error" in response:
+                raise RuntimeError(f"QMP command failed: {response['error']}")
+
+    def click(self, x: int, y: int, width: int = 1280, height: int = 800) -> None:
+        ax = round(x * 32767 / (width - 1))
+        ay = round(y * 32767 / (height - 1))
+        self._execute({"execute": "input-send-event", "arguments": {"events": [
+            {"type": "abs", "data": {"axis": "x", "value": ax}},
+            {"type": "abs", "data": {"axis": "y", "value": ay}},
+            {"type": "btn", "data": {"down": True, "button": "left"}},
+            {"type": "btn", "data": {"down": False, "button": "left"}},
+        ]}})
 
     def close(self) -> None:
         self.socket.close()
@@ -159,7 +202,8 @@ def capture(monitor: QemuMonitor, screenshots: Path, name: str) -> str:
     return result.stdout
 
 
-def set_query(monitor: QemuMonitor, query: str) -> None:
+def set_query(monitor: QemuMonitor, pointer: QemuInput, query: str) -> None:
+    pointer.click(545, 474)
     monitor.key("ctrl-a")
     if query:
         monitor.text(query)
@@ -168,13 +212,9 @@ def set_query(monitor: QemuMonitor, query: str) -> None:
         monitor.key("backspace")
 
 
-def choose_sort(monitor: QemuMonitor, index: int, already_on_dropdown: bool) -> None:
-    if not already_on_dropdown:
-        # GtkSearchEntry exposes its clear button as a separate focus stop.
-        # Skip it so the first Tab sequence reaches the sort DropDown itself.
-        monitor.key("tab")
-        monitor.key("tab")
-    monitor.key("spc")
+def choose_sort(monitor: QemuMonitor, pointer: QemuInput, index: int) -> None:
+    pointer.click(835, 474)
+    time.sleep(0.25)
     monitor.key("home")
     for _ in range(index):
         monitor.key("down")
@@ -193,17 +233,18 @@ def assert_monotonic(values: list[int], descending: bool, what: str) -> None:
 
 
 def main() -> int:
-    if len(sys.argv) != 4:
+    if len(sys.argv) != 5:
         print(
-            f"Usage: {sys.argv[0]} QEMU-MONITOR-SOCKET SERIAL-LOG ARTIFACT-DIRECTORY",
+            f"Usage: {sys.argv[0]} QEMU-MONITOR-SOCKET QEMU-QMP-SOCKET SERIAL-LOG ARTIFACT-DIRECTORY",
             file=sys.stderr,
         )
         return 2
-    socket_path, serial_path, artifact_dir = map(Path, sys.argv[1:])
+    socket_path, qmp_path, serial_path, artifact_dir = map(Path, sys.argv[1:])
     screenshots = artifact_dir / "monitor-screenshots"
     screenshots.mkdir(parents=True, exist_ok=True)
     log_path = artifact_dir / "VEYRA-MONITOR-interactive-test.txt"
     monitor = QemuMonitor(socket_path)
+    pointer = QemuInput(qmp_path)
     current_count = len([
         line for line in serial_text(serial_path).splitlines()
         if line.startswith("VEYRA_MONITOR_UI_STATE ")
@@ -233,15 +274,15 @@ def main() -> int:
 
         # Filter by a known session process name, then by PID 1. The PID query
         # is made while ascending PID order is selected so PID 1 must be visible.
-        set_query(monitor, "labwc")
+        set_query(monitor, pointer, "labwc")
         state, current_count = wait_state(serial_path, "labwc", "memory_desc", current_count)
         if "labwc" not in state.get("names", "").split("|") or int(state["matches"]) < 1:
             raise AssertionError(f"name search failed: {state}")
         capture(monitor, screenshots, "monitor-01-name-search")
         print("PASS process-name search")
 
-        set_query(monitor, "1")
-        choose_sort(monitor, 2, already_on_dropdown=False)
+        set_query(monitor, pointer, "1")
+        choose_sort(monitor, pointer, 2)
         state, current_count = wait_state(serial_path, "1", "pid_asc", current_count)
         pids = parse_int_list(state.get("pids", ""))
         if not pids or pids[0] != 1:
@@ -253,8 +294,7 @@ def main() -> int:
         # confirm the process list returns to the full unfiltered snapshot.
         # Move back across the DropDown and SearchEntry clear-button focus stop.
         monitor.key("shift-tab")
-        monitor.key("shift-tab")
-        set_query(monitor, "veyraxyznomatch")
+        set_query(monitor, pointer, "veyraxyznomatch")
         state, current_count = wait_state(serial_path, "veyraxyznomatch", "pid_asc", current_count)
         if int(state["matches"]) != 0 or state.get("shown") != "0":
             raise AssertionError(f"empty search result was not handled: {state}")
@@ -265,7 +305,7 @@ def main() -> int:
             )
         print("PASS empty results and visible empty-state label")
 
-        set_query(monitor, "")
+        set_query(monitor, pointer, "")
         state, current_count = wait_state(serial_path, "", "pid_asc", current_count)
         if int(state["matches"]) < 1 or int(state["shown"]) < 1:
             raise AssertionError(f"clearing search did not restore results: {state}")
@@ -280,7 +320,7 @@ def main() -> int:
             (2, "pid_asc", False, "pids"),
             (3, "pid_desc", True, "pids"),
         ]:
-            choose_sort(monitor, index, already_on_dropdown=(index > 0))
+            choose_sort(monitor, pointer, index)
             state, current_count = wait_state(serial_path, "", sort_name, current_count)
             numbers = parse_int_list(state.get(field, ""))
             if len(numbers) < 2:
@@ -368,6 +408,7 @@ def main() -> int:
         print(f"VEYRA_MONITOR_INTERACTIVE_RESULT={test_status}", file=sys.stderr)
         raise
     finally:
+        pointer.close()
         monitor.close()
         serial_lines = serial_text(serial_path).splitlines()
         evidence = [
