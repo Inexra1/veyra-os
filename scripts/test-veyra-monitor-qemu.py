@@ -210,13 +210,78 @@ def set_query(monitor: QemuMonitor, pointer: QemuInput, query: str) -> None:
         monitor.key("backspace")
 
 
-def choose_sort(monitor: QemuMonitor, pointer: QemuInput, index: int) -> None:
+SORT_LABELS = (
+    "Memory (high to low)",
+    "Memory (low to high)",
+    "PID (low to high)",
+    "PID (high to low)",
+)
+
+
+def choose_sort(
+    monitor: QemuMonitor, pointer: QemuInput, index: int, screenshots: Path
+) -> None:
+    """Open GTK's real DropDown and click the requested row using OCR bounds.
+
+    HMP key events sent after opening GtkDropDown were not reliably delivered
+    to its popup list in the headless QEMU session. Locate the visible menu
+    label in a fresh screenshot instead of guessing popup geometry or focus.
+    """
+    if not 0 <= index < len(SORT_LABELS):
+        raise ValueError(f"invalid sort option index: {index}")
     pointer.click(835, 474)
-    time.sleep(0.25)
-    monitor.key("home")
-    for _ in range(index):
-        monitor.key("down")
-    monitor.key("enter")
+    time.sleep(0.4)
+
+    menu_image = screenshots / f"sort-menu-{index}.ppm"
+    monitor.screenshot(menu_image)
+    result = subprocess.run(
+        ["tesseract", str(menu_image), "stdout", "--psm", "11", "tsv"],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+
+    import csv
+    import io
+
+    wanted = re.sub(r"[^a-z0-9]", "", SORT_LABELS[index].lower())
+    rows: dict[tuple[str, str, str], list[dict[str, str]]] = {}
+    for word in csv.DictReader(io.StringIO(result.stdout), delimiter="\\t"):
+        if not word.get("text", "").strip():
+            continue
+        key = (word["block_num"], word["par_num"], word["line_num"])
+        rows.setdefault(key, []).append(word)
+
+    matches: list[tuple[int, int, int, str]] = []
+    for words in rows.values():
+        phrase = " ".join(word["text"] for word in words)
+        normalized = re.sub(r"[^a-z0-9]", "", phrase.lower())
+        if wanted in normalized or normalized in wanted:
+            left = min(int(word["left"]) for word in words)
+            top = min(int(word["top"]) for word in words)
+            right = max(int(word["left"]) + int(word["width"]) for word in words)
+            bottom = max(int(word["top"]) + int(word["height"]) for word in words)
+            confidence = max(int(float(word["conf"])) for word in words)
+            matches.append(((left + right) // 2, (top + bottom) // 2, confidence, phrase))
+
+    if not matches:
+        raise RuntimeError(
+            f"sort popup did not visibly expose {SORT_LABELS[index]!r}; "
+            f"OCR output: {result.stdout[-3000:]}"
+        )
+
+    x, y, confidence, phrase = max(matches, key=lambda item: item[2])
+    if confidence < 20:
+        raise RuntimeError(
+            f"sort popup OCR confidence too low for {SORT_LABELS[index]!r}: "
+            f"{confidence}; detected {phrase!r}"
+        )
+    print(
+        f"SORT_MENU_TARGET index={index} label={SORT_LABELS[index]!r} "
+        f"detected={phrase!r} click=({x},{y}) confidence={confidence}"
+    )
+    pointer.click(x, y)
+    time.sleep(0.3)
 
 
 def parse_int_list(value: str) -> list[int]:
@@ -280,7 +345,7 @@ def main() -> int:
         print("PASS process-name search")
 
         set_query(monitor, pointer, "1")
-        choose_sort(monitor, pointer, 2)
+        choose_sort(monitor, pointer, 2, screenshots)
         state, current_count = wait_state(serial_path, "1", "pid_asc", current_count)
         pids = parse_int_list(state.get("pids", ""))
         if not pids or pids[0] != 1:
@@ -318,7 +383,7 @@ def main() -> int:
             (2, "pid_asc", False, "pids"),
             (3, "pid_desc", True, "pids"),
         ]:
-            choose_sort(monitor, pointer, index)
+            choose_sort(monitor, pointer, index, screenshots)
             state, current_count = wait_state(serial_path, "", sort_name, current_count)
             numbers = parse_int_list(state.get(field, ""))
             if len(numbers) < 2:
