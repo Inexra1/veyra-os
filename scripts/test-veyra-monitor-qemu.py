@@ -549,21 +549,32 @@ def choose_sort(
             f"OCR={opened_ocr.strip()!r}"
         )
 
-    # Select the requested option with keyboard navigation inside the open
-    # popup. Opening by pointer click is reliable on the loaded TCG VM;
-    # keyboard selection is deterministic once the popup is visible.
-    # GTK opens the popup with keyboard focus on the first row.
-    if index == 0:
-        # Move away and back so GTK registers an actual selection change.
-        monitor.key("down")
-        time.sleep(0.1)
-        monitor.key("up")
-        time.sleep(0.1)
+    # Give the popup a moment to settle before selection.
+    time.sleep(0.3)
+
+    # Select the requested option. Click the option row at the dropdown's
+    # horizontal position (the popup aligns with the dropdown button).
+    option_point = locate_sort_option(
+        screenshots / f"sort-popover-{index}-keyboard-open.ppm",
+        target,
+        screen_w,
+        screen_h,
+        avoid_point=(dropdown_x, dropdown_y),
+    )
+    if option_point is not None:
+        pointer.click(dropdown_x, option_point[1], screen_w, screen_h)
     else:
-        for _ in range(index):
+        # Fall back to keyboard navigation inside the open popup.
+        if index == 0:
             monitor.key("down")
             time.sleep(0.1)
-    monitor.key("ret")
+            monitor.key("up")
+            time.sleep(0.1)
+        else:
+            for _ in range(index):
+                monitor.key("down")
+                time.sleep(0.1)
+        monitor.key("ret")
     time.sleep(0.4)
 
     # Restore focus to SearchEntry for the next interaction.
@@ -571,7 +582,7 @@ def choose_sort(
     time.sleep(0.2)
     print(
         f"SORT_SELECTION index={index} label={target!r} "
-        f"dropdown=({dropdown_x},{dropdown_y}) method=pointer-open+keyboard-select",
+        f"dropdown=({dropdown_x},{dropdown_y}) option={option_point!r}",
         flush=True,
     )
 def parse_int_list(value: str) -> list[int]:
