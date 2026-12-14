@@ -1,9 +1,9 @@
 use gtk::prelude::*;
-use std::cell::Cell;
 use gtk::{
     Application, ApplicationWindow, Box as GtkBox, Button, DropDown, Grid, Label, Orientation,
     ProgressBar, ResponseType, SearchEntry,
 };
+use std::cell::Cell;
 use std::fs;
 use std::process::Command;
 use std::sync::mpsc::{self, Receiver, SyncSender, TryRecvError, TrySendError};
