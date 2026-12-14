@@ -2,6 +2,9 @@
 """Drive and capture Veyra Monitor using QMP pointer and HMP keyboard input."""
 from __future__ import annotations
 
+import csv
+import io
+import itertools
 import json
 import re
 import socket
@@ -218,70 +221,80 @@ SORT_LABELS = (
 )
 
 
+SORT_BUTTON = (835, 474)
+
+
+def sort_popup_target(tsv: str, index: int) -> tuple[int, int] | None:
+    """Trust only a complete, unambiguous vertical menu near the trigger."""
+    def normalize(text: str) -> str:
+        return re.sub(r"[^a-z0-9]", "", text.lower())
+
+    rows: dict[tuple[str, ...], list[dict[str, str]]] = {}
+    for word in csv.DictReader(io.StringIO(tsv), delimiter="\t"):
+        if word.get("level") != "5" or not normalize(word.get("text") or ""):
+            continue
+        key = tuple(word[field] for field in ("page_num", "block_num", "par_num", "line_num"))
+        rows.setdefault(key, []).append(word)
+
+    labels = [normalize(label) for label in SORT_LABELS]
+    candidates: list[list[tuple[int, int]]] = [[] for _ in labels]
+    button_x, button_y = SORT_BUTTON
+    for words in rows.values():
+        words.sort(key=lambda word: int(word["left"]))
+        phrase = normalize(" ".join(word["text"] for word in words))
+        if not phrase or phrase not in labels or min(float(word["conf"]) for word in words) < 20:
+            continue
+        left = int(words[0]["left"])
+        right = max(int(word["left"]) + int(word["width"]) for word in words)
+        top = min(int(word["top"]) for word in words)
+        bottom = max(int(word["top"]) + int(word["height"]) for word in words)
+        x, y = (left + right) // 2, (top + bottom) // 2
+        # GTK can place the popup above or below the button. Exclude the
+        # title bar and unrelated labels elsewhere on the framebuffer.
+        if abs(x - button_x) <= 120 and abs(y - button_y) <= 180:
+            candidates[labels.index(phrase)].append((x, y))
+
+    targets = set()
+    for menu in itertools.product(*candidates):
+        xs, ys = zip(*menu)
+        gaps = [lower - upper for upper, lower in zip(ys, ys[1:])]
+        if (max(xs) - min(xs) <= 45 and all(16 <= gap <= 55 for gap in gaps)
+                and max(gaps) - min(gaps) <= 10):
+            targets.add(menu[index])
+    return next(iter(targets)) if len(targets) == 1 else None
+
+
 def choose_sort(
     monitor: QemuMonitor, pointer: QemuInput, index: int, screenshots: Path
 ) -> None:
-    """Open GTK's real DropDown and click the requested row using OCR bounds.
-
-    HMP key events sent after opening GtkDropDown were not reliably delivered
-    to its popup list in the headless QEMU session. Locate the visible menu
-    label in a fresh screenshot instead of guessing popup geometry or focus.
-    """
     if not 0 <= index < len(SORT_LABELS):
         raise ValueError(f"invalid sort option index: {index}")
-    pointer.click(835, 474)
-    time.sleep(0.4)
-
-    menu_image = screenshots / f"sort-menu-{index}.ppm"
-    monitor.screenshot(menu_image)
-    result = subprocess.run(
-        ["tesseract", str(menu_image), "stdout", "--psm", "11", "tsv"],
-        check=True,
-        capture_output=True,
-        text=True,
-    )
-
-    import csv
-    import io
-
-    wanted = re.sub(r"[^a-z0-9]", "", SORT_LABELS[index].lower())
-    rows: dict[tuple[str, str, str], list[dict[str, str]]] = {}
-    for word in csv.DictReader(io.StringIO(result.stdout), delimiter="\t"):
-        if not word.get("text", "").strip():
-            continue
-        key = (word["block_num"], word["par_num"], word["line_num"])
-        rows.setdefault(key, []).append(word)
-
-    matches: list[tuple[int, int, int, str]] = []
-    for words in rows.values():
-        phrase = " ".join(word["text"] for word in words)
-        normalized = re.sub(r"[^a-z0-9]", "", phrase.lower())
-        if wanted in normalized or normalized in wanted:
-            left = min(int(word["left"]) for word in words)
-            top = min(int(word["top"]) for word in words)
-            right = max(int(word["left"]) + int(word["width"]) for word in words)
-            bottom = max(int(word["top"]) + int(word["height"]) for word in words)
-            confidence = max(int(float(word["conf"])) for word in words)
-            matches.append(((left + right) // 2, (top + bottom) // 2, confidence, phrase))
-
-    if not matches:
-        raise RuntimeError(
-            f"sort popup did not visibly expose {SORT_LABELS[index]!r}; "
-            f"OCR output: {result.stdout[-3000:]}"
+    pointer.click(*SORT_BUTTON)
+    stamp = time.monotonic_ns()
+    for attempt in range(3):
+        time.sleep(0.4)
+        menu_image = screenshots / f"sort-menu-{index}-{stamp}-{attempt}.ppm"
+        monitor.screenshot(menu_image)
+        result = subprocess.run(
+            ["tesseract", str(menu_image), "stdout", "--psm", "11", "tsv"],
+            capture_output=True,
+            text=True,
         )
+        tsv_path = menu_image.with_suffix(".tsv")
+        tsv_path.write_text(result.stdout)
+        if result.returncode:
+            raise RuntimeError(f"Sort popup OCR failed for {menu_image}: {result.stderr.strip()}")
+        target = sort_popup_target(result.stdout, index)
+        if target is not None:
+            print(f"SORT_MENU_TARGET index={index} label={SORT_LABELS[index]!r} click={target}", flush=True)
+            pointer.click(*target)
+            time.sleep(0.3)
+            return
 
-    x, y, confidence, phrase = max(matches, key=lambda item: item[2])
-    if confidence < 20:
-        raise RuntimeError(
-            f"sort popup OCR confidence too low for {SORT_LABELS[index]!r}: "
-            f"{confidence}; detected {phrase!r}"
-        )
-    print(
-        f"SORT_MENU_TARGET index={index} label={SORT_LABELS[index]!r} "
-        f"detected={phrase!r} click=({x},{y}) confidence={confidence}"
+    raise RuntimeError(
+        f"No unambiguous open sort popup near {SORT_BUTTON} for {SORT_LABELS[index]!r}; "
+        f"no option clicked. Last framebuffer: {menu_image}; OCR: {tsv_path}"
     )
-    pointer.click(x, y)
-    time.sleep(0.3)
 
 
 def parse_int_list(value: str) -> list[int]:
