@@ -98,7 +98,7 @@ if [ "$guest_mem_mib" -lt 2048 ]; then
     guest_mem_mib=2048
 fi
 
-echo "QEMU profile: accel=tcg machine=q35 cpu=max guest_ram_mib=${guest_mem_mib} guest_cpus=${guest_cpu_count} host_cpus=${host_cpu_count} host_mem_available_kib=${host_mem_available_kib} host_mem_total_kib=${host_mem_total_kib} display=virtio-vga"
+echo "QEMU profile: accel=tcg machine=q35 cpu=default guest_ram_mib=${guest_mem_mib} guest_cpus=${guest_cpu_count} host_cpus=${host_cpu_count} host_mem_available_kib=${host_mem_available_kib} host_mem_total_kib=${host_mem_total_kib} display=virtio-vga"
 echo "QEMU note: resources sized from available host capacity with host headroom; no artificial CPU, RAM, disk, or I/O limits are applied; TCG does not emulate a fixed CPU frequency."
 serial_log="$work/serial.log"
 host_metrics="$work/qemu-host-metrics.log"
@@ -108,7 +108,6 @@ screenshot="$artifact_dir/VEYRA-QEMU-GUI.ppm"
 qemu_start_epoch=$(date +%s)
 qemu-system-x86_64 \
     -machine q35,accel=tcg \
-    -cpu max \
     -m "$guest_mem_mib" \
     -smp "$guest_cpu_count" \
     -drive "file=$iso,if=none,id=liveiso,media=cdrom,readonly=on" \
