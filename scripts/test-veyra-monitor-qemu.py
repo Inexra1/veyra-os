@@ -308,14 +308,19 @@ def choose_sort(
             f"OCR={opened_ocr.strip()!r}"
         )
 
-    # Explicitly anchor keyboard selection at the first popup row. On GTK,
-    # pressing Return immediately after opening can dismiss the popup without
-    # committing that row; Home makes the selection operation deterministic.
-    monitor.key("home")
-    time.sleep(0.1)
-    for _ in range(index):
+    # The popup opens with keyboard focus on its first row, while the
+    # checkmark can remain on a previously selected row. For option zero,
+    # move away and back so GTK receives an actual selection-change sequence;
+    # Home followed by Return alone did not update DropDown.selected in QEMU.
+    if index == 0:
         monitor.key("down")
         time.sleep(0.1)
+        monitor.key("up")
+        time.sleep(0.1)
+    else:
+        for _ in range(index):
+            monitor.key("down")
+            time.sleep(0.1)
     monitor.key("ret")
     time.sleep(0.4)
     # Restore the SearchEntry focus stop so the next selection follows the
