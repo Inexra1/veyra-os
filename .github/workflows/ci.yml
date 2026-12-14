@@ -1,9 +1,9 @@
 name: Rust CI
 
 on:
+  # Keep PR verification behind the ISO acceptance gate. Run this workflow
+  # manually only after the live ISO and graphical QEMU acceptance pass.
   push:
-    branches: [main]
-  pull_request:
     branches: [main]
   workflow_dispatch:
 
