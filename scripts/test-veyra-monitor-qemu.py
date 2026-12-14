@@ -221,58 +221,71 @@ SORT_LABELS = (
 def choose_sort(
     monitor: QemuMonitor, pointer: QemuInput, index: int, screenshots: Path
 ) -> None:
-    """Choose a GTK DropDown row by locating its visible popover label."""
+    """Open the GTK DropDown reliably, then choose its visible option by OCR."""
     if not 0 <= index < len(SORT_LABELS):
         raise ValueError(f"invalid sort option index: {index}")
 
-    # Open the actual control and locate the requested visible option. This
-    # avoids relying on GTK popover keyboard/focus traversal.
-    pointer.click(835, 474)
-    time.sleep(0.35)
-    image = screenshots / f"sort-popover-{index}.ppm"
-    monitor.screenshot(image)
-    result = subprocess.run(
-        ["tesseract", str(image), "stdout", "--psm", "11", "tsv"],
-        check=True,
-        capture_output=True,
-        text=True,
-    )
     target = SORT_LABELS[index]
-    words: list[tuple[int, int, int, int, str]] = []
-    for line in result.stdout.splitlines()[1:]:
-        fields = line.split("\t")
-        if len(fields) < 12 or not fields[11].strip():
-            continue
-        try:
-            left, top, width, height = map(int, fields[6:10])
-        except ValueError:
-            continue
-        words.append((left, top, width, height, fields[11].strip()))
-
-    matched: tuple[int, int, int, int] | None = None
-    for _, top, height, _, _ in words:
-        line_words = [w for w in words if abs(w[1] - top) <= max(8, height)]
-        line_words.sort(key=lambda w: w[0])
-        line_text = " ".join(w[4] for w in line_words)
-        if target.lower() in line_text.lower():
-            matched = (
-                min(w[0] for w in line_words),
-                min(w[1] for w in line_words),
-                max(w[0] + w[2] for w in line_words),
-                max(w[1] + w[3] for w in line_words),
-            )
-            break
-    if matched is None:
-        ocr = result.stdout.strip().replace(chr(10), " | ")
-        raise RuntimeError(
-            f"could not locate opened sort option {target!r}; OCR={ocr}"
+    # The dropdown's arrow is at the far-right edge of the control. Clicking
+    # its text area was not sufficient in the previous QEMU run: the cursor
+    # moved there, but GTK never displayed the popover. Try the arrow first,
+    # then activate the focused widget with Space/Return if necessary.
+    attempts = [
+        ("arrow-click", lambda: pointer.click(906, 474)),
+        ("space-activate", lambda: monitor.key("spc")),
+        ("return-activate", lambda: monitor.key("ret")),
+    ]
+    last_ocr = ""
+    for attempt_name, activate in attempts:
+        activate()
+        time.sleep(0.45)
+        image = screenshots / f"sort-popover-{index}-{attempt_name}.ppm"
+        monitor.screenshot(image)
+        result = subprocess.run(
+            ["tesseract", str(image), "stdout", "--psm", "11", "tsv"],
+            check=True,
+            capture_output=True,
+            text=True,
         )
-    left, top, right, bottom = matched
-    x, y = (left + right) // 2, (top + bottom) // 2
-    pointer.click(x, y)
-    print(
-        f"SORT_POINTER_SELECTION index={index} label={target!r} center={x},{y}",
-        flush=True,
+        words: list[tuple[int, int, int, int, str]] = []
+        for line in result.stdout.splitlines()[1:]:
+            fields = line.split("\\t")
+            if len(fields) < 12 or not fields[11].strip():
+                continue
+            try:
+                left, top, width, height = map(int, fields[6:10])
+            except ValueError:
+                continue
+            words.append((left, top, width, height, fields[11].strip()))
+
+        matched: tuple[int, int, int, int] | None = None
+        for _, top, height, _, _ in words:
+            line_words = [w for w in words if abs(w[1] - top) <= max(8, height)]
+            line_words.sort(key=lambda w: w[0])
+            line_text = " ".join(w[4] for w in line_words)
+            if target.lower() in line_text.lower():
+                matched = (
+                    min(w[0] for w in line_words),
+                    min(w[1] for w in line_words),
+                    max(w[0] + w[2] for w in line_words),
+                    max(w[1] + w[3] for w in line_words),
+                )
+                break
+        if matched is not None:
+            left, top, right, bottom = matched
+            x, y = (left + right) // 2, (top + bottom) // 2
+            pointer.click(x, y)
+            time.sleep(0.25)
+            print(
+                f"SORT_POINTER_SELECTION index={index} label={target!r} "
+                f"activation={attempt_name} center={x},{y}",
+                flush=True,
+            )
+            return
+        last_ocr = result.stdout.strip().replace(chr(10), " | ")
+
+    raise RuntimeError(
+        f"could not open sort popover or locate option {target!r}; OCR={last_ocr}"
     )
 
 def parse_int_list(value: str) -> list[int]:
