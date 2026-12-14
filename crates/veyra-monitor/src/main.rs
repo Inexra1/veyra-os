@@ -1,4 +1,5 @@
 use gtk::prelude::*;
+use std::cell::Cell;
 use gtk::{
     Application, ApplicationWindow, Box as GtkBox, Button, DropDown, Grid, Label, Orientation,
     ProgressBar, ResponseType, SearchEntry,
