@@ -68,6 +68,7 @@ qemu-img create -q -f qcow2 "$disk_image" 32G
 serial_log="$work/serial.log"
 host_metrics="$work/qemu-host-metrics.log"
 monitor_socket="$work/qemu-monitor.sock"
+qmp_socket="$work/qemu-qmp.sock"
 screenshot="$artifact_dir/VEYRA-QEMU-GUI.ppm"
 qemu_start_epoch=$(date +%s)
 qemu-system-x86_64 \
@@ -85,7 +86,9 @@ qemu-system-x86_64 \
     -append "boot=live components console=ttyS0,115200n8 systemd.show_status=1 loglevel=4 veyra.qemu_test=1" \
     -display vnc=127.0.0.1:1 \
     -serial "file:$serial_log" \
+    -device virtio-tablet-pci \
     -monitor "unix:$monitor_socket,server=on,wait=off" \
+    -qmp "unix:$qmp_socket,server=on,wait=off" \
     -no-reboot \
     -no-shutdown \
     -netdev user,id=net0 \
@@ -219,7 +222,7 @@ while [ "$(date +%s)" -lt "$deadline" ]; do
         && grep -q 'VEYRA_MONITOR_UI_READY=PASS' "$serial_log" 2>/dev/null; then
         monitor_interaction_started=1
         if ! python3 "$script_dir/test-veyra-monitor-qemu.py" \
-            "$monitor_socket" "$serial_log" "$artifact_dir"; then
+            "$monitor_socket" "$qmp_socket" "$serial_log" "$artifact_dir"; then
             echo "Interactive Veyra Monitor QEMU acceptance failed." >&2
             save_diagnostics
             exit 1
