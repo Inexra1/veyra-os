@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Drive and capture Veyra Monitor in the live QEMU desktop via HMP input."""
+"""Drive and capture Veyra Monitor using QMP pointer and HMP keyboard input."""
 from __future__ import annotations
 
 import json
@@ -69,17 +69,15 @@ class QemuInput:
         self.socket = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         self.socket.settimeout(10)
         self.socket.connect(str(path))
+        self.reader = self.socket.makefile("r", encoding="utf-8")
         self._read_message()
         self._execute({"execute": "qmp_capabilities"})
 
     def _read_message(self) -> dict[str, object]:
-        data = bytearray()
-        while b"\r\n" not in data:
-            chunk = self.socket.recv(4096)
-            if not chunk:
-                raise RuntimeError("QEMU QMP socket closed")
-            data.extend(chunk)
-        return json.loads(data.split(b"\r\n", 1)[0])
+        line = self.reader.readline()
+        if not line:
+            raise RuntimeError("QEMU QMP socket closed")
+        return json.loads(line)
 
     def _execute(self, command: dict[str, object]) -> dict[str, object]:
         self.socket.sendall(json.dumps(command).encode() + b"\r\n")
