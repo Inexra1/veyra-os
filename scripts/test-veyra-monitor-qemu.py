@@ -225,14 +225,13 @@ def choose_sort(
     if not 0 <= index < len(SORT_LABELS):
         raise ValueError(f"invalid sort option index: {index}")
 
-    # Always put focus in the SearchEntry first. Tab then moves to the sort
-    # DropDown. GTK's Home/Down/Enter navigation selects the requested item
-    # without depending on popup placement, framebuffer scaling, or OCR.
-    pointer.click(545, 474)
-    # GtkSearchEntry exposes its clear button as a separate keyboard focus
-    # stop. The first Tab reaches that button; the second reaches the DropDown.
-    monitor.key("tab")
-    monitor.key("tab")
+    # Click the visible sort DropDown itself. The previous test clicked the
+    # SearchEntry and attempted to reach the DropDown with Tab; GTK focus
+    # traversal did not move as assumed, so the arrow keys never changed sort.
+    # At the fixed 1280x800 QEMU test resolution, the centered Monitor window's
+    # sort control is at this point (immediately right of the search field).
+    pointer.click(835, 474)
+    # The click opens the DropDown popover; navigate its actual options.
     monitor.key("home")
     for _ in range(index):
         monitor.key("down")
