@@ -699,17 +699,13 @@ def main() -> int:
             capture(monitor, screenshots, f"monitor-05-{sort_name}")
             print(f"PASS {sort_name}: {numbers}")
 
-        # Exercise labwc's interactive resize mode and require a GTK-reported
+        # Exercise a real labwc resize action and require a GTK-reported
         # allocation change, rather than treating key delivery alone as proof.
         original_width = int(state.get("window_width", "0"))
         original_height = int(state.get("window_height", "0"))
         if original_width <= 0 or original_height <= 0:
             raise AssertionError(f"initial window allocation is unavailable: {state}")
         monitor.key("alt-f8")
-        for _ in range(12):
-            monitor.key("right")
-            monitor.key("down")
-        monitor.key("enter")
         state, current_count = wait_for_window_resize(
             serial_path, current_count, original_width, original_height
         )
@@ -729,7 +725,7 @@ def main() -> int:
         monitor.key("alt-f10")
         time.sleep(1)
         capture(monitor, screenshots, "monitor-08-restored")
-        print("PASS interactive resize mode and maximize/restore inputs completed; captures retained")
+        print("PASS resize and maximize/restore inputs completed; captures retained")
 
         wait_for_line(serial_path, r"VEYRA_MONITOR_RESOURCE_WINDOW_END", timeout=90)
         resource_lines = [

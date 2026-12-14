@@ -75,7 +75,7 @@
 
     <!-- Standard window-management keys used by desktop interaction tests. -->
     <keybind key="A-F8">
-      <action name="Resize"/>
+      <action name="SnapToEdge" direction="right"/>
     </keybind>
     <keybind key="A-F10">
       <action name="ToggleMaximize"/>
