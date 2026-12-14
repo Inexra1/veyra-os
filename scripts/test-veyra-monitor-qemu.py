@@ -154,6 +154,40 @@ def wait_state(
     )
 
 
+def wait_for_window_allocation(
+    serial: Path,
+    previous_count: int,
+    timeout: float = 15.0,
+) -> tuple[dict[str, str], int]:
+    """Wait until GTK has mapped and allocated the real top-level window."""
+    deadline = time.monotonic() + timeout
+    last_state: dict[str, str] = {}
+    while time.monotonic() < deadline:
+        lines = [
+            line for line in serial_text(serial).splitlines()
+            if line.startswith("VEYRA_MONITOR_UI_STATE ")
+        ]
+        for line in reversed(lines[previous_count:]):
+            fields = dict(re.findall(r"([a-z_]+)=([^ ]*)", line))
+            last_state = fields
+            try:
+                width = int(fields.get("window_width", "0"))
+                height = int(fields.get("window_height", "0"))
+            except ValueError:
+                continue
+            if width > 0 and height > 0:
+                print(
+                    f"PASS GTK top-level window allocated: {width}x{height}",
+                    flush=True,
+                )
+                return fields, len(lines)
+        time.sleep(0.2)
+    raise RuntimeError(
+        "GTK Monitor process and sampler started, but its top-level window "
+        f"was never mapped/allocated within {timeout:.0f}s; last state={last_state}"
+    )
+
+
 def wait_for_window_resize(
     serial: Path,
     previous_count: int,
@@ -335,6 +369,12 @@ def main() -> int:
         if int(state.get("shown", "0")) < 1:
             raise AssertionError(f"initial process rows did not populate: {state}")
         print(f"PASS CPU/RAM/procfs values displayed by GTK update path: {metric_line}")
+        # A sampler snapshot can arrive before GTK/labwc has completed the
+        # first frame. Do not screenshot or send input until the top-level
+        # window has a real compositor allocation.
+        state, current_count = wait_for_window_allocation(
+            serial_path, current_count, timeout=15.0
+        )
         initial_ocr = capture(monitor, screenshots, "monitor-00-initial")
         if "System Monitor" not in initial_ocr or "CPU" not in initial_ocr or "Memory" not in initial_ocr:
             raise AssertionError(f"initial Monitor screenshot missed required UI labels: {initial_ocr!r}")
