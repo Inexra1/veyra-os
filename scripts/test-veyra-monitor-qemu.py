@@ -274,17 +274,22 @@ SORT_LABELS = (
 
 
 def choose_sort(
-    monitor: QemuMonitor, pointer: QemuInput, index: int, screenshots: Path
-) -> None:
-    """Select a GTK DropDown option using keyboard navigation, not OCR clicks."""
+    monitor: QemuMonitor,
+    pointer: QemuInput,
+    index: int,
+    current_index: int,
+    screenshots: Path,
+) -> int:
+    """Select a GTK DropDown option and leave focus on SearchEntry."""
     if not 0 <= index < len(SORT_LABELS):
         raise ValueError(f"invalid sort option index: {index}")
+    if not 0 <= current_index < len(SORT_LABELS):
+        raise ValueError(f"invalid current sort option index: {current_index}")
 
     target = SORT_LABELS[index]
-    # SearchEntry is the previous focus stop. Tab moves to the DropDown;
-    # Space opens its native popup. Navigate from the currently selected row
-    # with Down keys and commit with Return. This avoids fragile absolute
-    # pointer coordinates against GTK's popup placement.
+    # Every call starts from SearchEntry. Tab moves to the DropDown and Space
+    # opens its native popup. Navigation is relative to the known current
+    # selection; the popup does not reset to option zero on each opening.
     monitor.key("tab")
     time.sleep(0.2)
     monitor.key("spc")
@@ -306,16 +311,23 @@ def choose_sort(
             f"OCR={opened_ocr.strip()!r}"
         )
 
-    for _ in range(index):
-        monitor.key("down")
+    direction = "down" if index > current_index else "up"
+    moves = abs(index - current_index)
+    for _ in range(moves):
+        monitor.key(direction)
         time.sleep(0.1)
     monitor.key("ret")
     time.sleep(0.4)
+    # Restore the SearchEntry focus stop so the next selection follows the
+    # same Tab -> DropDown path, rather than tabbing to an unrelated widget.
+    monitor.key("shift-tab")
+    time.sleep(0.2)
     print(
         f"SORT_KEYBOARD_SELECTION index={index} label={target!r} "
-        f"navigation=down:{index},return",
+        f"navigation={direction}:{moves},return,focus=search-entry",
         flush=True,
     )
+    return index
 
 def parse_int_list(value: str) -> list[int]:
     return [int(item) for item in value.split(",") if item]
@@ -384,7 +396,10 @@ def main() -> int:
         print("PASS process-name search")
 
         set_query(monitor, pointer, "1")
-        choose_sort(monitor, pointer, 2, screenshots)
+        selected_sort_index = 0  # GTK DropDown defaults to Memory (high to low).
+        selected_sort_index = choose_sort(
+            monitor, pointer, 2, selected_sort_index, screenshots
+        )
         state, current_count = wait_state(serial_path, "1", "pid_asc", current_count)
         pids = parse_int_list(state.get("pids", ""))
         if not pids or pids[0] != 1:
@@ -394,8 +409,7 @@ def main() -> int:
 
         # Return to the search field, verify empty results, then clear and
         # confirm the process list returns to the full unfiltered snapshot.
-        # Move back across the DropDown and SearchEntry clear-button focus stop.
-        monitor.key("shift-tab")
+        # choose_sort() restores SearchEntry focus after committing the option.
         set_query(monitor, pointer, "veyraxyznomatch")
         state, current_count = wait_state(serial_path, "veyraxyznomatch", "pid_asc", current_count)
         if int(state["matches"]) != 0 or state.get("shown") != "0":
@@ -423,7 +437,9 @@ def main() -> int:
             (2, "pid_asc", False, "pids"),
             (3, "pid_desc", True, "pids"),
         ]:
-            choose_sort(monitor, pointer, index, screenshots)
+            selected_sort_index = choose_sort(
+                monitor, pointer, index, selected_sort_index, screenshots
+            )
             state, current_count = wait_state(serial_path, "", sort_name, current_count)
             numbers = parse_int_list(state.get(field, ""))
             if len(numbers) < 2:
