@@ -170,6 +170,9 @@ def set_query(monitor: QemuMonitor, query: str) -> None:
 
 def choose_sort(monitor: QemuMonitor, index: int, already_on_dropdown: bool) -> None:
     if not already_on_dropdown:
+        # GtkSearchEntry exposes its clear button as a separate focus stop.
+        # Skip it so the first Tab sequence reaches the sort DropDown itself.
+        monitor.key("tab")
         monitor.key("tab")
     monitor.key("spc")
     monitor.key("home")
@@ -248,6 +251,8 @@ def main() -> int:
 
         # Return to the search field, verify empty results, then clear and
         # confirm the process list returns to the full unfiltered snapshot.
+        # Move back across the DropDown and SearchEntry clear-button focus stop.
+        monitor.key("shift-tab")
         monitor.key("shift-tab")
         set_query(monitor, "veyraxyznomatch")
         state, current_count = wait_state(serial_path, "veyraxyznomatch", "pid_asc", current_count)
