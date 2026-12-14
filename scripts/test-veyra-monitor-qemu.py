@@ -277,19 +277,16 @@ def choose_sort(
     monitor: QemuMonitor,
     pointer: QemuInput,
     index: int,
-    current_index: int,
     screenshots: Path,
-) -> int:
+) -> None:
     """Select a GTK DropDown option and leave focus on SearchEntry."""
     if not 0 <= index < len(SORT_LABELS):
         raise ValueError(f"invalid sort option index: {index}")
-    if not 0 <= current_index < len(SORT_LABELS):
-        raise ValueError(f"invalid current sort option index: {current_index}")
-
     target = SORT_LABELS[index]
     # Every call starts from SearchEntry. Tab moves to the DropDown and Space
-    # opens its native popup. Navigation is relative to the known current
-    # selection; the popup does not reset to option zero on each opening.
+    # opens its native popup. GTK places keyboard focus on the first popup row
+    # on each opening, even when the checkmark marks a different selected row.
+    # Navigate from that focused first row rather than from the checked row.
     monitor.key("tab")
     time.sleep(0.2)
     monitor.key("spc")
@@ -311,10 +308,8 @@ def choose_sort(
             f"OCR={opened_ocr.strip()!r}"
         )
 
-    direction = "down" if index > current_index else "up"
-    moves = abs(index - current_index)
-    for _ in range(moves):
-        monitor.key(direction)
+    for _ in range(index):
+        monitor.key("down")
         time.sleep(0.1)
     monitor.key("ret")
     time.sleep(0.4)
@@ -324,11 +319,9 @@ def choose_sort(
     time.sleep(0.2)
     print(
         f"SORT_KEYBOARD_SELECTION index={index} label={target!r} "
-        f"navigation={direction}:{moves},return,focus=search-entry",
+        f"navigation=down:{index},return,focus=search-entry",
         flush=True,
     )
-    return index
-
 def parse_int_list(value: str) -> list[int]:
     return [int(item) for item in value.split(",") if item]
 
@@ -396,10 +389,7 @@ def main() -> int:
         print("PASS process-name search")
 
         set_query(monitor, pointer, "1")
-        selected_sort_index = 0  # GTK DropDown defaults to Memory (high to low).
-        selected_sort_index = choose_sort(
-            monitor, pointer, 2, selected_sort_index, screenshots
-        )
+        choose_sort(monitor, pointer, 2, screenshots)
         state, current_count = wait_state(serial_path, "1", "pid_asc", current_count)
         pids = parse_int_list(state.get("pids", ""))
         if not pids or pids[0] != 1:
@@ -437,9 +427,7 @@ def main() -> int:
             (2, "pid_asc", False, "pids"),
             (3, "pid_desc", True, "pids"),
         ]:
-            selected_sort_index = choose_sort(
-                monitor, pointer, index, selected_sort_index, screenshots
-            )
+            choose_sort(monitor, pointer, index, screenshots)
             state, current_count = wait_state(serial_path, "", sort_name, current_count)
             numbers = parse_int_list(state.get(field, ""))
             if len(numbers) < 2:
