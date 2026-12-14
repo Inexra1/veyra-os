@@ -91,10 +91,19 @@ class QemuInput:
     def click(self, x: int, y: int, width: int = 1280, height: int = 800) -> None:
         ax = round(x * 32767 / (width - 1))
         ay = round(y * 32767 / (height - 1))
+        # Move first so GTK/labwc see the pointer position, then press and
+        # release as separate events. A single batched move+down+up can be too
+        # fast for GTK to treat as a click on Wayland.
         self._execute({"execute": "input-send-event", "arguments": {"events": [
             {"type": "abs", "data": {"axis": "x", "value": ax}},
             {"type": "abs", "data": {"axis": "y", "value": ay}},
+        ]}})
+        time.sleep(0.05)
+        self._execute({"execute": "input-send-event", "arguments": {"events": [
             {"type": "btn", "data": {"down": True, "button": "left"}},
+        ]}})
+        time.sleep(0.05)
+        self._execute({"execute": "input-send-event", "arguments": {"events": [
             {"type": "btn", "data": {"down": False, "button": "left"}},
         ]}})
 
