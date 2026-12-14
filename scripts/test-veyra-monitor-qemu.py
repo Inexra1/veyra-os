@@ -233,6 +233,27 @@ def capture(monitor: QemuMonitor, screenshots: Path, name: str) -> str:
     print(f"OCR {text_path.name}: {result.stdout.strip().replace(chr(10), ' | ')}")
     return result.stdout
 
+def wait_for_screen_text(
+    monitor: QemuMonitor,
+    screenshots: Path,
+    name: str,
+    required_text: str,
+    timeout: float = 8.0,
+) -> str:
+    """Wait for GTK to paint a state already reported by its UI callback."""
+    deadline = time.monotonic() + timeout
+    latest = ""
+    while time.monotonic() < deadline:
+        latest = capture(monitor, screenshots, name)
+        if required_text in latest:
+            print(f"PASS GTK frame painted expected text: {required_text!r}")
+            return latest
+        time.sleep(0.25)
+    raise AssertionError(
+        f"GTK did not paint {required_text!r} within {timeout:.1f}s; "
+        f"last screenshot OCR={latest!r}"
+    )
+
 
 def set_query(monitor: QemuMonitor, pointer: QemuInput, query: str) -> None:
     pointer.click(545, 474)
@@ -379,11 +400,12 @@ def main() -> int:
         state, current_count = wait_state(serial_path, "veyraxyznomatch", "pid_asc", current_count)
         if int(state["matches"]) != 0 or state.get("shown") != "0":
             raise AssertionError(f"empty search result was not handled: {state}")
-        empty_ocr = capture(monitor, screenshots, "monitor-03-empty-results")
-        if "No matching" not in empty_ocr:
-            raise AssertionError(
-                f"empty-state label was not visible in the QEMU screenshot: {empty_ocr!r}"
-            )
+        # The serial state marker is emitted inside the GTK update callback,
+        # just before GTK's compositor frame is painted. Poll actual screenshots
+        # rather than assuming the first frame after the marker is already current.
+        empty_ocr = wait_for_screen_text(
+            monitor, screenshots, "monitor-03-empty-results", "No matching"
+        )
         print("PASS empty results and visible empty-state label")
 
         set_query(monitor, pointer, "")
