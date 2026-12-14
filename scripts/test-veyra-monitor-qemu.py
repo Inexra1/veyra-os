@@ -221,26 +221,59 @@ SORT_LABELS = (
 def choose_sort(
     monitor: QemuMonitor, pointer: QemuInput, index: int, screenshots: Path
 ) -> None:
-    """Select a GTK DropDown option using the real keyboard, not OCR coordinates."""
+    """Choose a GTK DropDown row by locating its visible popover label."""
     if not 0 <= index < len(SORT_LABELS):
         raise ValueError(f"invalid sort option index: {index}")
 
-    # Click the visible sort DropDown itself. The previous test clicked the
-    # SearchEntry and attempted to reach the DropDown with Tab; GTK focus
-    # traversal did not move as assumed, so the arrow keys never changed sort.
-    # At the fixed 1280x800 QEMU test resolution, the centered Monitor window's
-    # sort control is at this point (immediately right of the search field).
+    # Open the actual control and locate the requested visible option. This
+    # avoids relying on GTK popover keyboard/focus traversal.
     pointer.click(835, 474)
-    # The click opens the DropDown popover; navigate its actual options.
-    monitor.key("home")
-    for _ in range(index):
-        monitor.key("down")
-    monitor.key("enter")
+    time.sleep(0.35)
+    image = screenshots / f"sort-popover-{index}.ppm"
+    monitor.screenshot(image)
+    result = subprocess.run(
+        ["tesseract", str(image), "stdout", "--psm", "11", "tsv"],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    target = SORT_LABELS[index]
+    words: list[tuple[int, int, int, int, str]] = []
+    for line in result.stdout.splitlines()[1:]:
+        fields = line.split("\t")
+        if len(fields) < 12 or not fields[11].strip():
+            continue
+        try:
+            left, top, width, height = map(int, fields[6:10])
+        except ValueError:
+            continue
+        words.append((left, top, width, height, fields[11].strip()))
+
+    matched: tuple[int, int, int, int] | None = None
+    for _, top, height, _, _ in words:
+        line_words = [w for w in words if abs(w[1] - top) <= max(8, height)]
+        line_words.sort(key=lambda w: w[0])
+        line_text = " ".join(w[4] for w in line_words)
+        if target.lower() in line_text.lower():
+            matched = (
+                min(w[0] for w in line_words),
+                min(w[1] for w in line_words),
+                max(w[0] + w[2] for w in line_words),
+                max(w[1] + w[3] for w in line_words),
+            )
+            break
+    if matched is None:
+        ocr = result.stdout.strip().replace(chr(10), " | ")
+        raise RuntimeError(
+            f"could not locate opened sort option {target!r}; OCR={ocr}"
+        )
+    left, top, right, bottom = matched
+    x, y = (left + right) // 2, (top + bottom) // 2
+    pointer.click(x, y)
     print(
-        f"SORT_KEYBOARD_SELECTION index={index} label={SORT_LABELS[index]!r}",
+        f"SORT_POINTER_SELECTION index={index} label={target!r} center={x},{y}",
         flush=True,
     )
-
 
 def parse_int_list(value: str) -> list[int]:
     return [int(item) for item in value.split(",") if item]
