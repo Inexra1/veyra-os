@@ -308,6 +308,11 @@ def choose_sort(
             f"OCR={opened_ocr.strip()!r}"
         )
 
+    # Explicitly anchor keyboard selection at the first popup row. On GTK,
+    # pressing Return immediately after opening can dismiss the popup without
+    # committing that row; Home makes the selection operation deterministic.
+    monitor.key("home")
+    time.sleep(0.1)
     for _ in range(index):
         monitor.key("down")
         time.sleep(0.1)
