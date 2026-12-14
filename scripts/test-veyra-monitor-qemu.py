@@ -246,7 +246,7 @@ def choose_sort(
 
     wanted = re.sub(r"[^a-z0-9]", "", SORT_LABELS[index].lower())
     rows: dict[tuple[str, str, str], list[dict[str, str]]] = {}
-    for word in csv.DictReader(io.StringIO(result.stdout), delimiter="\\t"):
+    for word in csv.DictReader(io.StringIO(result.stdout), delimiter="\t"):
         if not word.get("text", "").strip():
             continue
         key = (word["block_num"], word["par_num"], word["line_num"])
