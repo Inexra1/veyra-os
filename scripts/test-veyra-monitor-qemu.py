@@ -249,7 +249,7 @@ def choose_sort(
         )
         words: list[tuple[int, int, int, int, str]] = []
         for line in result.stdout.splitlines()[1:]:
-            fields = line.split("\\t")
+            fields = line.split("\t")
             if len(fields) < 12 or not fields[11].strip():
                 continue
             try:
