@@ -255,100 +255,44 @@ SORT_LABELS = (
 def choose_sort(
     monitor: QemuMonitor, pointer: QemuInput, index: int, screenshots: Path
 ) -> None:
-    """Focus the GTK DropDown, open it with the keyboard, and select by OCR."""
+    """Select a GTK DropDown option using keyboard navigation, not OCR clicks."""
     if not 0 <= index < len(SORT_LABELS):
         raise ValueError(f"invalid sort option index: {index}")
 
     target = SORT_LABELS[index]
-    # set_query() leaves the SearchEntry focused. Move keyboard focus to the
-    # adjacent DropDown before activating it; sending Space without focus was
-    # ineffective in the previous QEMU run.
+    # SearchEntry is the previous focus stop. Tab moves to the DropDown;
+    # Space opens its native popup. Navigate from the currently selected row
+    # with Down keys and commit with Return. This avoids fragile absolute
+    # pointer coordinates against GTK's popup placement.
     monitor.key("tab")
     time.sleep(0.2)
     monitor.key("spc")
-    time.sleep(0.6)
+    time.sleep(0.3)
 
     image = screenshots / f"sort-popover-{index}-keyboard-open.ppm"
     monitor.screenshot(image)
-    result = subprocess.run(
-        ["tesseract", str(image), "stdout", "--psm", "11", "tsv"],
+    opened_ocr = subprocess.run(
+        ["tesseract", str(image), "stdout", "--psm", "6"],
         check=True,
         capture_output=True,
         text=True,
-    )
-    words: list[tuple[int, int, int, int, str]] = []
-    for line in result.stdout.splitlines()[1:]:
-        fields = line.split("\t")
-        if len(fields) < 12 or not fields[11].strip():
-            continue
-        try:
-            left, top, width, height = map(int, fields[6:10])
-        except ValueError:
-            continue
-        words.append((left, top, width, height, fields[11].strip()))
-
-    matched: tuple[int, int, int, int] | None = None
-    for _, top, height, _, _ in words:
-        line_words = [w for w in words if abs(w[1] - top) <= max(8, height)]
-        line_words.sort(key=lambda w: w[0])
-        line_text = " ".join(w[4] for w in line_words)
-        if target.lower() in line_text.lower():
-            matched = (
-                min(w[0] for w in line_words),
-                min(w[1] for w in line_words),
-                max(w[0] + w[2] for w in line_words),
-                max(w[1] + w[3] for w in line_words),
-            )
-            break
-
-    if matched is None:
-        # Fallback: activate the middle of the visible control, not its tiny
-        # arrow edge, then capture a second frame for diagnosis.
-        pointer.click(830, 475)
-        time.sleep(0.6)
-        image = screenshots / f"sort-popover-{index}-center-click.ppm"
-        monitor.screenshot(image)
-        result = subprocess.run(
-            ["tesseract", str(image), "stdout", "--psm", "11", "tsv"],
-            check=True,
-            capture_output=True,
-            text=True,
-        )
-        words = []
-        for line in result.stdout.splitlines()[1:]:
-            fields = line.split("\t")
-            if len(fields) < 12 or not fields[11].strip():
-                continue
-            try:
-                left, top, width, height = map(int, fields[6:10])
-            except ValueError:
-                continue
-            words.append((left, top, width, height, fields[11].strip()))
-        for _, top, height, _, _ in words:
-            line_words = [w for w in words if abs(w[1] - top) <= max(8, height)]
-            line_words.sort(key=lambda w: w[0])
-            if target.lower() in " ".join(w[4] for w in line_words).lower():
-                matched = (
-                    min(w[0] for w in line_words),
-                    min(w[1] for w in line_words),
-                    max(w[0] + w[2] for w in line_words),
-                    max(w[1] + w[3] for w in line_words),
-                )
-                break
-
-    if matched is None:
-        ocr = result.stdout.strip().replace(chr(10), " | ")
+    ).stdout
+    if target not in opened_ocr and not all(
+        label in opened_ocr for label in SORT_LABELS
+    ):
         raise RuntimeError(
-            f"could not open sort popover or locate option {target!r}; OCR={ocr}"
+            f"sort popup did not show the expected options before selecting {target!r}; "
+            f"OCR={opened_ocr.strip()!r}"
         )
 
-    left, top, right, bottom = matched
-    x, y = (left + right) // 2, (top + bottom) // 2
-    pointer.click(x, y)
-    time.sleep(0.25)
+    for _ in range(index):
+        monitor.key("down")
+        time.sleep(0.1)
+    monitor.key("ret")
+    time.sleep(0.4)
     print(
-        f"SORT_POINTER_SELECTION index={index} label={target!r} "
-        f"center={x},{y}",
+        f"SORT_KEYBOARD_SELECTION index={index} label={target!r} "
+        f"navigation=down:{index},return",
         flush=True,
     )
 
