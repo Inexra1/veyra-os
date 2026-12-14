@@ -26,6 +26,7 @@ on:
       - "scripts/check-live-build-config.sh"
       - "scripts/verify-live-image.sh"
       - "scripts/test-live-kernel-boot.sh"
+      - "scripts/test-veyra-monitor-qemu.py"
       - "scripts/veyra-qemu-graphical-test"
       - "scripts/write-image-manifest.sh"
   push:
@@ -52,6 +53,7 @@ on:
       - "scripts/check-live-build-config.sh"
       - "scripts/verify-live-image.sh"
       - "scripts/test-live-kernel-boot.sh"
+      - "scripts/test-veyra-monitor-qemu.py"
       - "scripts/veyra-qemu-graphical-test"
       - "scripts/write-image-manifest.sh"
 
