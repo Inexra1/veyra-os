@@ -72,6 +72,14 @@
     <keybind key="W-F1">
       <action name="ShowMenu" menu="root-menu"/>
     </keybind>
+
+    <!-- Standard window-management keys used by desktop interaction tests. -->
+    <keybind key="A-F8">
+      <action name="Resize"/>
+    </keybind>
+    <keybind key="A-F10">
+      <action name="ToggleMaximize"/>
+    </keybind>
   </keyboard>
 
   <mouse>
