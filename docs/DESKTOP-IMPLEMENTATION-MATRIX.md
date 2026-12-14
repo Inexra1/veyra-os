@@ -3,8 +3,26 @@
 This matrix maps [`MAC_DESKTOP_PLAN.md`](MAC_DESKTOP_PLAN.md) to the active
 branch. It is an implementation map, not a completion statement. Rust CI,
 package construction and the direct-kernel graphical QEMU session have passed
-in runs 49164813905 and 49164813915. Firmware, interactive and hardware
-acceptance work remains tracked below.
+in runs 49164813905 and 49164813915 for the recorded baseline revision. Current
+uncommitted Monitor worker/UI and interactive-QEMU harness edits have not yet
+been built or executed; do not treat their planned assertions as acceptance
+evidence. Firmware, interactive and hardware acceptance work remains tracked below.
+
+## Current Monitor candidate validation (working tree at `40b6358`)
+
+| State | Exact result |
+| --- | --- |
+| Passed | Python compile for `scripts/test-veyra-monitor-qemu.py`; shell syntax checks for `scripts/*.sh`, `scripts/veyra-session`, `scripts/veyra-qemu-graphical-test` and `packaging/build-deb.sh`; `git diff --check`; package-manifest, live-build-config, labwc, greetd, shell-app, session and image-manifest checks; Python extractor tests (4 passed). These are static/integration checks only and do not compile Monitor. |
+| Blocked | `cargo fmt --all -- --check` was attempted and could not start: `cargo: command not found`. `rustc`, `rustfmt` and `rustup` are also absent. Clippy, workspace Rust tests/build, Debian package build and Rust-dependent optional-app integration therefore were not run. |
+| Blocked | `qemu-system-x86_64`, `qemu-img`, `xorriso` and `tesseract` are absent. ISO construction/structural verification and graphical QEMU interaction cannot run in this checkout environment. `docker`, `podman`, `nerdctl`, `nix`, `virsh` and `multipass` are also absent, so there is no local VM/container fallback. |
+| Remote environment unavailable | GitHub CLI authentication works, but `gh codespace create --repo Inexra1/veyra-os --branch arena/01dac408-veyra-os` was rejected with `you cannot create codespaces with that repository`; the Codespaces list is empty. Existing GitHub Actions runs can only test committed refs, not this dirty tree without violating the no-commit constraint. |
+| Not run | No Monitor screenshot/OCR, GUI interaction, close/reopen lifecycle evidence, guest/Monitor RAM or CPU measurements, refresh-latency measurement, or desktop post-Monitor verification was produced. Do not infer these from the prior baseline workflows. |
+
+The practical target is a disposable Ubuntu 24.04 VM with this exact working
+tree copied into it and the dependencies installed as in the CI/ISO workflows
+(stable Rust, GTK build dependencies, QEMU, xorriso and Tesseract). Existing
+GitHub Actions links cover only committed baseline revisions; they cannot
+validate these uncommitted files.
 
 ## Foundations retained (plan decision / explicit non-goal)
 
@@ -59,7 +77,7 @@ acceptance work remains tracked below.
 
 | Requirement | Mapping | Verification / status |
 | --- | --- | --- |
-| Avoid UI-thread waits and high-frequency polling | System snapshots run on a low-frequency worker; workspace/toplevel monitors are event-driven; GTK timers drain local channels | Rust review/tests; live CPU report | Source implemented; measurements pending |
+| Avoid UI-thread waits and high-frequency polling | Existing workspace/toplevel monitors are event-driven. Current Monitor edits move procfs sampling to a worker, drain a bounded channel on GTK's main thread, and signal cooperative worker shutdown on window close | Rust review/tests plus actual GTK/QEMU responsiveness measurements | Worker/UI changes are unbuilt and unmeasured; acceptance pending. Sorting and rendering remain on GTK until measurements establish whether further offloading is needed |
 | Measure idle guest and host separately after settling | QEMU guest reporter waits two minutes; host QEMU RSS/CPU sampled independently; framebuffer checked | `scripts/test-live-kernel-boot.sh`, `scripts/veyra-qemu-graphical-test` | Passed in ISO/QEMU run 49164813915; latest baseline values and QEMU limitations are recorded in `ROADMAP.md` |
 | Exercise optional app package dependencies and resources | Pinned package manifest, clean Debian 13 dependency install, OpenJDK and GIO discovery/launch, Xvfb smoke, GNU-time RSS reports | `scripts/test-third-party-apps.sh` and CI artifact | Passed in Rust/optional-app CI run 49164813905; interactive app workflows remain pending |
 | Fix report/timeout failures before claiming QEMU success | Failure context and QEMU session logs are uploaded; direct-kernel test has a bounded timeout | ISO workflow | The direct-kernel graphical QEMU check passed in run 49164813915; full firmware boot remains a separate test |
@@ -70,7 +88,8 @@ acceptance work remains tracked below.
 | --- | --- | --- |
 | Real build/package, ISO contents and graphical session | CI build plus `scripts/verify-live-image.sh` and `scripts/test-live-kernel-boot.sh`; preserve artifacts | Rust/package CI and ISO structure plus direct-kernel graphical QEMU test passed (runs 49164813905 and 49164813915); full firmware startup and interactive acceptance remain pending |
 | Full ISO BIOS and UEFI bootloader paths | Manual VM tests separate from direct kernel test | Pending |
-| Visual/interactive input, multi-resolution screenshots, keyboard-only and accessibility review | `config/live-build/LIVE-IMAGE-VALIDATION.md` and shell docs | Pending |
+| Monitor launch, metrics, process list, name/PID search, empty/cleared results, all sort directions, resize, refresh responsiveness, close/reopen and resource growth | `scripts/test-veyra-monitor-qemu.py` driven against the live ISO by `scripts/test-live-kernel-boot.sh`; screenshots/OCR and serial measurements are workflow artifacts | Harness added but unvalidated; no interactive evidence or resource measurements exist yet |
+| Verify panel, dock, labwc, Wayland and Mako after Monitor lifecycle; visual/interactive input, multi-resolution screenshots, keyboard-only and accessibility review | `scripts/veyra-qemu-graphical-test`, `config/live-build/LIVE-IMAGE-VALIDATION.md` and shell docs | Monitor-lifecycle checks added but not run; remaining visual and accessibility review pending |
 | Physical Wi-Fi/audio/Bluetooth/suspend/battery/scaling | Hardware test matrix | Pending |
 | Full BlueJ project creation/compile/save/reopen and real document workflows | Optional-app acceptance work | Not covered by process-start smoke; pending |
 | Release or product-completion claim | Requires successful build, actual graphical QEMU, BIOS/UEFI, interactive and hardware acceptance | Not claimed |

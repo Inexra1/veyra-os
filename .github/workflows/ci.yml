@@ -28,7 +28,7 @@ jobs:
             esac
           done
           python3 scripts/check-third-party-app-manifest.py packaging/third-party-apps.json
-          python3 -m py_compile scripts/check-third-party-app-manifest.py scripts/extract-third-party-app-file.py scripts/test-extract-third-party-app-file.py
+          python3 -m py_compile scripts/check-third-party-app-manifest.py scripts/extract-third-party-app-file.py scripts/test-extract-third-party-app-file.py scripts/test-veyra-monitor-qemu.py
           python3 scripts/test-extract-third-party-app-file.py
           sh scripts/check-package-manifests.sh
           sh scripts/check-live-build-config.sh

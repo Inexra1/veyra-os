@@ -78,7 +78,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install --yes \
-            build-essential gcc pkg-config dpkg-dev \
+            build-essential gcc pkg-config dpkg-dev tesseract-ocr \
             squashfs-tools xorriso qemu-system-x86 qemu-utils \
             libglib2.0-dev libgtk-4-dev libwayland-dev wayland-protocols \
             meson ninja-build
@@ -155,7 +155,7 @@ jobs:
           text = Path(sys.argv[1]).read_text(errors="replace")
           patterns = re.compile(
               r"QEMU profile|QEMU CPU model|QEMU_graphical_session_startup_seconds|"
-              r"Captured Veyra QEMU framebuffer|VEYRA_GRAPHICAL_CHECK_|"
+              r"Captured Veyra QEMU framebuffer|VEYRA_GRAPHICAL_CHECK_|VEYRA_MONITOR_|"
               r"VEYRA_GRAPHICAL_SESSION_RESULT=|Guest_RAM_|Guest_CPU_|Guest_process_|"
               r"QEMU_peak_host_|Host_RAM_|Host_CPU_",
               re.IGNORECASE,
@@ -213,7 +213,7 @@ jobs:
           ansi = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
           controls = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
           relevant = re.compile(
-              r"VEYRA_GRAPHICAL|Guest_|DESKTOP_PROCESS_STATE|stability_observation|"
+              r"VEYRA_GRAPHICAL|VEYRA_MONITOR|Guest_|DESKTOP_PROCESS_STATE|stability_observation|"
               r"LIVE_USER|uid=|greetd|labwc|veyra|mako|session-|segfault|core dumped|"
               r"killed process|oom-kill|wayland|failed|error|start-limit-hit",
               re.IGNORECASE,

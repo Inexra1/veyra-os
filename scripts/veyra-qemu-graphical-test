@@ -260,7 +260,191 @@ if [ "$failures" -ne 0 ]; then
     exit 1
 fi
 
+dbus_address=$(printf '%s\n' "$session_environment" | sed -n 's/^DBUS_SESSION_BUS_ADDRESS=//p' | head -n 1)
+[ -n "$dbus_address" ] || dbus_address="unix:path=$runtime_dir/bus"
+monitor_app_pid=
+monitor_runner_pid=
+launch_monitor() {
+    runuser -u user -- env \
+        HOME=/home/user USER=user LOGNAME=user PATH=/usr/bin:/bin \
+        XDG_RUNTIME_DIR="$runtime_dir" WAYLAND_DISPLAY="$wayland_display" \
+        DBUS_SESSION_BUS_ADDRESS="$dbus_address" \
+        XDG_SESSION_TYPE=wayland XDG_SESSION_DESKTOP=veyra XDG_CURRENT_DESKTOP=Veyra \
+        VEYRA_MONITOR_TEST_MODE=1 /usr/bin/veyra-monitor >/dev/console 2>&1 &
+    monitor_runner_pid=$!
+    monitor_app_pid=
+    monitor_deadline=$(( $(date +%s) + 30 ))
+    while [ "$(date +%s)" -lt "$monitor_deadline" ]; do
+        monitor_app_pid=$(pgrep -u "$user_uid" -x veyra-monitor 2>/dev/null | head -n 1 || true)
+        [ -z "$monitor_app_pid" ] || break
+        sleep 1
+    done
+    [ -n "$monitor_app_pid" ]
+}
+wait_for_monitor_close() {
+    close_deadline=$(( $(date +%s) + 90 ))
+    while [ "$(date +%s)" -lt "$close_deadline" ]; do
+        if ! pgrep -u "$user_uid" -x veyra-monitor >/dev/null 2>&1; then
+            wait "$monitor_runner_pid"
+            return 0
+        fi
+        sleep 1
+    done
+    return 1
+}
+
+if launch_monitor; then
+    report_check monitor_launch PASS
+    printf 'VEYRA_MONITOR_UI_READY=PASS pid=%s\n' "$monitor_app_pid"
+else
+    report_check monitor_launch FAIL
+fi
+
+# Keep the real GTK application open while the host-side QEMU input test
+# exercises search, all sort directions, empty/cleared queries and resize.
+# Sample RSS and process CPU independently at five-second intervals for a
+# minute, covering repeated two-second UI refreshes.
+if [ -n "$monitor_app_pid" ]; then
+    monitor_clock_ticks=$(getconf CLK_TCK)
+    read_guest_memory_kb() {
+        awk '
+            /^MemTotal:/ { total = $2 }
+            /^MemAvailable:/ { available = $2 }
+            END {
+                if (total && available <= total) {
+                    printf "%d %d %d\n", total, total - available, available
+                } else {
+                    print "0 0 0"
+                }
+            }
+        ' /proc/meminfo
+    }
+    set -- $(read_guest_memory_kb)
+    guest_mem_total_start_kb=$1
+    guest_mem_used_start_kb=$2
+    guest_mem_available_start_kb=$3
+    monitor_start_epoch=$(date +%s)
+    monitor_start_ticks=$(awk '{ print $14 + $15 }' "/proc/$monitor_app_pid/stat")
+    monitor_first_rss=$(ps -p "$monitor_app_pid" -o rss= | tr -d ' ')
+    monitor_min_rss=$monitor_first_rss
+    monitor_max_rss=$monitor_first_rss
+    monitor_previous_ticks=$monitor_start_ticks
+    monitor_previous_epoch=$monitor_start_epoch
+    monitor_max_cpu=0
+    monitor_sample_count=0
+    monitor_last_rss=$monitor_first_rss
+    for sample_index in $(seq 1 12); do
+        sleep 5
+        if ! kill -0 "$monitor_app_pid" 2>/dev/null; then
+            report_check monitor_alive_during_refresh FAIL
+            break
+        fi
+        monitor_last_rss=$(ps -p "$monitor_app_pid" -o rss= | tr -d ' ')
+        monitor_current_ticks=$(awk '{ print $14 + $15 }' "/proc/$monitor_app_pid/stat")
+        monitor_current_epoch=$(date +%s)
+        monitor_elapsed=$((monitor_current_epoch - monitor_previous_epoch))
+        if [ "$monitor_elapsed" -gt 0 ]; then
+            monitor_cpu=$(awk -v before="$monitor_previous_ticks" -v after="$monitor_current_ticks" \
+                -v hz="$monitor_clock_ticks" -v elapsed="$monitor_elapsed" \
+                'BEGIN { printf "%.2f", (after-before)*100/(hz*elapsed) }')
+            awk -v current="$monitor_cpu" -v maximum="$monitor_max_cpu" \
+                'BEGIN { exit !(current > maximum) }' && monitor_max_cpu=$monitor_cpu
+        fi
+        [ "$monitor_last_rss" -ge "$monitor_min_rss" ] || monitor_min_rss=$monitor_last_rss
+        [ "$monitor_last_rss" -le "$monitor_max_rss" ] || monitor_max_rss=$monitor_last_rss
+        monitor_previous_ticks=$monitor_current_ticks
+        monitor_previous_epoch=$monitor_current_epoch
+        monitor_sample_count=$sample_index
+    done
+    monitor_end_epoch=$(date +%s)
+    monitor_end_ticks=$(awk '{ print $14 + $15 }' "/proc/$monitor_app_pid/stat" 2>/dev/null || echo "$monitor_previous_ticks")
+    monitor_total_elapsed=$((monitor_end_epoch - monitor_start_epoch))
+    monitor_average_cpu=$(awk -v before="$monitor_start_ticks" -v after="$monitor_end_ticks" \
+        -v hz="$monitor_clock_ticks" -v elapsed="$monitor_total_elapsed" \
+        'BEGIN { printf "%.2f", (elapsed > 0 ? (after-before)*100/(hz*elapsed) : 0) }')
+    monitor_rss_growth=$((monitor_last_rss - monitor_first_rss))
+    set -- $(read_guest_memory_kb)
+    guest_mem_total_end_kb=$1
+    guest_mem_used_end_kb=$2
+    guest_mem_available_end_kb=$3
+    printf 'VEYRA_MONITOR_RESOURCE sample_count=%s window_seconds=%s rss_start_kb=%s rss_min_kb=%s rss_max_kb=%s rss_end_kb=%s rss_growth_kb=%s cpu_avg_percent_one_vcpu=%s cpu_max_5s_percent_one_vcpu=%s guest_mem_total_start_kb=%s guest_mem_used_start_kb=%s guest_mem_available_start_kb=%s guest_mem_total_end_kb=%s guest_mem_used_end_kb=%s guest_mem_available_end_kb=%s\n' \
+        "$monitor_sample_count" "$monitor_total_elapsed" "$monitor_first_rss" \
+        "$monitor_min_rss" "$monitor_max_rss" "$monitor_last_rss" "$monitor_rss_growth" \
+        "$monitor_average_cpu" "$monitor_max_cpu" "$guest_mem_total_start_kb" \
+        "$guest_mem_used_start_kb" "$guest_mem_available_start_kb" \
+        "$guest_mem_total_end_kb" "$guest_mem_used_end_kb" "$guest_mem_available_end_kb"
+    if [ "$monitor_sample_count" -eq 12 ] && [ "$monitor_rss_growth" -lt 65536 ] \
+        && awk -v cpu="$monitor_average_cpu" 'BEGIN { exit !(cpu < 25) }'; then
+        report_check monitor_refresh_resource_window PASS
+    else
+        report_check monitor_refresh_resource_window FAIL
+    fi
+    printf '%s\n' 'VEYRA_MONITOR_RESOURCE_WINDOW_END'
+
+    if wait_for_monitor_close; then
+        report_check monitor_close PASS
+        printf '%s\n' 'VEYRA_MONITOR_CLOSE_PASS'
+    else
+        report_check monitor_close FAIL
+    fi
+    if launch_monitor; then
+        report_check monitor_reopen PASS
+        printf 'VEYRA_MONITOR_REOPEN_READY=PASS pid=%s\n' "$monitor_app_pid"
+        if wait_for_monitor_close; then
+            report_check monitor_reopen_close PASS
+            printf '%s\n' 'VEYRA_MONITOR_REOPEN_CLOSE_PASS'
+        else
+            report_check monitor_reopen_close FAIL
+        fi
+    else
+        report_check monitor_reopen FAIL
+    fi
+fi
+
+# Re-check the baseline desktop after Monitor closes and reopens so its test
+# cannot silently disrupt labwc, the panel, dock, Mako or the Wayland socket.
+if systemctl is-active --quiet greetd.service; then
+    report_check post_monitor_greetd PASS
+else
+    report_check post_monitor_greetd FAIL
+fi
+if pgrep -u "$user_uid" -x labwc >/dev/null 2>&1; then
+    report_check post_monitor_labwc PASS
+else
+    report_check post_monitor_labwc FAIL
+fi
+if pgrep -u "$user_uid" -x veyra-panel >/dev/null 2>&1; then
+    report_check post_monitor_panel PASS
+else
+    report_check post_monitor_panel FAIL
+fi
+if pgrep -u "$user_uid" -x veyra-dock >/dev/null 2>&1; then
+    report_check post_monitor_dock PASS
+else
+    report_check post_monitor_dock FAIL
+fi
+if pgrep -u "$user_uid" -x mako >/dev/null 2>&1; then
+    report_check post_monitor_mako PASS
+else
+    report_check post_monitor_mako FAIL
+fi
+if [ -S "$wayland_socket" ]; then
+    report_check post_monitor_wayland_socket PASS
+else
+    report_check post_monitor_wayland_socket FAIL
+fi
+if journalctl -b --no-pager 2>/dev/null \
+    | grep -Eqi 'veyra-monitor.*segfault|segfault.*veyra-monitor'; then
+    report_check post_monitor_no_segfault FAIL
+else
+    report_check post_monitor_no_segfault PASS
+fi
+
 printf 'QEMU_requested_max_clock=1.9GHz_not_enforced_by_TCG\n'
 printf '%s\n' 'Physical_RAM_frequency_voltage_and_timings=not_emulated'
-printf '%s\n' 'VEYRA_GRAPHICAL_SESSION_RESULT=PASS'
+if [ "$failures" -eq 0 ]; then
+    printf '%s\n' 'VEYRA_GRAPHICAL_SESSION_RESULT=PASS'
+else
+    printf 'VEYRA_GRAPHICAL_SESSION_RESULT=FAIL monitor_checks=%s\n' "$failures"
+fi
 printf '%s\n' 'VEYRA_GRAPHICAL_SESSION_REPORT_END'

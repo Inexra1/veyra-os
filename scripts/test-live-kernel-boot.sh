@@ -11,8 +11,9 @@ if [ "$#" -lt 1 ] || [ "$#" -gt 2 ] || [ ! -s "$1" ]; then
 fi
 
 iso=$(realpath "$1")
+script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 artifact_dir=${2:-"$PWD/target/qemu-session-test"}
-for tool in xorriso qemu-system-x86_64 qemu-img python3 ps awk getconf; do
+for tool in xorriso qemu-system-x86_64 qemu-img python3 ps awk getconf tesseract; do
     command -v "$tool" >/dev/null 2>&1 || {
         echo "Required tool not found: $tool" >&2
         exit 2
@@ -206,12 +207,23 @@ PY
 
 # Wait for the guest-side report, which checks the live user, greetd config,
 # compositor process, Wayland socket, panel, dock, notifications and DRM output.
-deadline=$(( $(date +%s) + 900 ))
+deadline=$(( $(date +%s) + 1200 ))
 graphical_ready_epoch=
+monitor_interaction_started=0
 while [ "$(date +%s)" -lt "$deadline" ]; do
     if [ -z "$graphical_ready_epoch" ] \
         && grep -q 'VEYRA_GRAPHICAL_DESKTOP_READY=PASS' "$serial_log" 2>/dev/null; then
         graphical_ready_epoch=$(date +%s)
+    fi
+    if [ "$monitor_interaction_started" -eq 0 ] \
+        && grep -q 'VEYRA_MONITOR_UI_READY=PASS' "$serial_log" 2>/dev/null; then
+        monitor_interaction_started=1
+        if ! python3 "$script_dir/test-veyra-monitor-qemu.py" \
+            "$monitor_socket" "$serial_log" "$artifact_dir"; then
+            echo "Interactive Veyra Monitor QEMU acceptance failed." >&2
+            save_diagnostics
+            exit 1
+        fi
     fi
     if grep -q 'VEYRA_GRAPHICAL_SESSION_REPORT_END' "$serial_log" 2>/dev/null; then
         break

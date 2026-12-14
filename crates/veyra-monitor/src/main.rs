@@ -3,10 +3,11 @@ use gtk::{
     Application, ApplicationWindow, Box as GtkBox, Button, DropDown, Grid, Label, Orientation,
     ProgressBar, ResponseType, SearchEntry,
 };
-use std::cell::Cell;
 use std::fs;
 use std::process::Command;
-use std::rc::Rc;
+use std::sync::mpsc::{self, Receiver, SyncSender, TryRecvError, TrySendError};
+use std::thread;
+use std::time::{Duration, Instant};
 use veyra_appearance::watch_settings;
 
 const APP_ID: &str = "org.veyra.Monitor";
@@ -121,30 +122,65 @@ fn filter_processes(processes: Vec<ProcessInfo>, query: &str) -> Vec<ProcessInfo
         .collect()
 }
 
-fn sort_processes(mut processes: Vec<ProcessInfo>, limit: usize) -> Vec<ProcessInfo> {
-    processes.sort_by(|a, b| {
-        b.memory_kib
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ProcessSort {
+    MemoryDescending,
+    MemoryAscending,
+    PidAscending,
+    PidDescending,
+}
+
+impl ProcessSort {
+    fn from_selected(selected: u32) -> Self {
+        match selected {
+            1 => Self::MemoryAscending,
+            2 => Self::PidAscending,
+            3 => Self::PidDescending,
+            _ => Self::MemoryDescending,
+        }
+    }
+
+    fn label(self) -> &'static str {
+        match self {
+            Self::MemoryDescending => "memory_desc",
+            Self::MemoryAscending => "memory_asc",
+            Self::PidAscending => "pid_asc",
+            Self::PidDescending => "pid_desc",
+        }
+    }
+}
+
+fn sort_processes(
+    mut processes: Vec<ProcessInfo>,
+    limit: usize,
+    order: ProcessSort,
+) -> Vec<ProcessInfo> {
+    processes.sort_by(|a, b| match order {
+        ProcessSort::MemoryDescending => b
+            .memory_kib
             .cmp(&a.memory_kib)
-            .then_with(|| a.pid.cmp(&b.pid))
+            .then_with(|| a.pid.cmp(&b.pid)),
+        ProcessSort::MemoryAscending => a
+            .memory_kib
+            .cmp(&b.memory_kib)
+            .then_with(|| a.pid.cmp(&b.pid)),
+        ProcessSort::PidAscending => a.pid.cmp(&b.pid),
+        ProcessSort::PidDescending => b.pid.cmp(&a.pid),
     });
     processes.truncate(limit);
     processes
 }
 
-fn sort_processes_by_pid(mut processes: Vec<ProcessInfo>, limit: usize) -> Vec<ProcessInfo> {
-    processes.sort_by_key(|process| process.pid);
-    processes.truncate(limit);
-    processes
-}
-
-fn read_processes() -> Vec<ProcessInfo> {
+fn read_processes() -> (usize, Vec<ProcessInfo>) {
     let Ok(entries) = fs::read_dir("/proc") else {
-        return Vec::new();
+        return (0, Vec::new());
     };
-    entries
+    let mut process_count = 0;
+    let processes = entries
         .flatten()
         .filter_map(|entry| {
             let pid = entry.file_name().to_string_lossy().parse::<u32>().ok()?;
+            process_count += 1;
             let status = fs::read_to_string(entry.path().join("status")).ok()?;
             let name = status
                 .lines()
@@ -163,18 +199,8 @@ fn read_processes() -> Vec<ProcessInfo> {
                 memory_kib,
             })
         })
-        .collect::<Vec<_>>()
-}
-
-fn count_processes() -> usize {
-    fs::read_dir("/proc")
-        .map(|entries| {
-            entries
-                .flatten()
-                .filter(|entry| entry.file_name().to_string_lossy().parse::<u32>().is_ok())
-                .count()
-        })
-        .unwrap_or(0)
+        .collect::<Vec<_>>();
+    (process_count, processes)
 }
 
 fn format_uptime(contents: &str) -> Option<String> {
@@ -193,7 +219,15 @@ fn format_uptime(contents: &str) -> Option<String> {
     })
 }
 
-fn read_metrics(previous_cpu: Option<(u64, u64)>) -> (Metrics, Option<(u64, u64)>) {
+#[derive(Clone, Debug)]
+struct SystemSnapshot {
+    metrics: Metrics,
+    processes: Vec<ProcessInfo>,
+    sample_duration_ms: u128,
+}
+
+fn read_snapshot(previous_cpu: Option<(u64, u64)>) -> (SystemSnapshot, Option<(u64, u64)>) {
+    let started = Instant::now();
     let cpu_text = fs::read_to_string("/proc/stat").unwrap_or_default();
     let current_cpu = cpu_counters(&cpu_text);
     let meminfo = fs::read_to_string("/proc/meminfo").unwrap_or_default();
@@ -205,19 +239,59 @@ fn read_metrics(previous_cpu: Option<(u64, u64)>) -> (Metrics, Option<(u64, u64)
     let uptime = fs::read_to_string("/proc/uptime")
         .ok()
         .and_then(|text| format_uptime(&text));
+    let (process_count, processes) = read_processes();
     (
-        Metrics {
-            cpu_percent: cpu_usage(previous_cpu, current_cpu),
-            memory_used_kib,
-            memory_total_kib,
-            swap_used_kib,
-            swap_total_kib,
-            load_average,
-            uptime,
-            process_count: count_processes(),
+        SystemSnapshot {
+            metrics: Metrics {
+                cpu_percent: cpu_usage(previous_cpu, current_cpu),
+                memory_used_kib,
+                memory_total_kib,
+                swap_used_kib,
+                swap_total_kib,
+                load_average,
+                uptime,
+                process_count,
+            },
+            processes,
+            sample_duration_ms: started.elapsed().as_millis(),
         },
         current_cpu,
     )
+}
+
+fn spawn_sampler() -> (Receiver<SystemSnapshot>, SyncSender<()>) {
+    let (sender, receiver): (SyncSender<SystemSnapshot>, Receiver<SystemSnapshot>) =
+        mpsc::sync_channel(1);
+    let (stop_sender, stop_receiver) = mpsc::sync_channel(1);
+    if let Err(error) = thread::Builder::new()
+        .name("veyra-monitor-sampler".to_owned())
+        .spawn(move || {
+            let mut previous_cpu = None;
+            loop {
+                match stop_receiver.try_recv() {
+                    Ok(()) | Err(TryRecvError::Disconnected) => break,
+                    Err(TryRecvError::Empty) => {}
+                }
+                let (snapshot, current_cpu) = read_snapshot(previous_cpu);
+                previous_cpu = current_cpu;
+                match stop_receiver.try_recv() {
+                    Ok(()) | Err(TryRecvError::Disconnected) => break,
+                    Err(TryRecvError::Empty) => {}
+                }
+                match sender.try_send(snapshot) {
+                    Ok(()) | Err(TrySendError::Full(_)) => {}
+                    Err(TrySendError::Disconnected(_)) => break,
+                }
+                match stop_receiver.recv_timeout(Duration::from_secs(2)) {
+                    Err(mpsc::RecvTimeoutError::Timeout) => {}
+                    Ok(()) | Err(mpsc::RecvTimeoutError::Disconnected) => break,
+                }
+            }
+        })
+    {
+        eprintln!("Failed to start Monitor sampler: {error}");
+    }
+    (receiver, stop_sender)
 }
 
 fn gib(kib: u64) -> f64 {
@@ -303,7 +377,12 @@ fn build_window(application: &Application) {
     let process_search = SearchEntry::new();
     process_search.set_placeholder_text(Some("Filter by process name or PID"));
     process_search.set_hexpand(true);
-    let process_sort = DropDown::from_strings(&["Memory", "PID"]);
+    let process_sort = DropDown::from_strings(&[
+        "Memory (high to low)",
+        "Memory (low to high)",
+        "PID (low to high)",
+        "PID (high to low)",
+    ]);
     process_sort.set_tooltip_text(Some("Sort matching processes"));
     process_controls.append(&process_search);
     process_controls.append(&process_sort);
@@ -313,6 +392,11 @@ fn build_window(application: &Application) {
     process_count_value.add_css_class("dim-label");
     process_count_value.set_halign(gtk::Align::Start);
     page.append(&process_count_value);
+
+    let process_empty_value = Label::new(Some("No matching processes."));
+    process_empty_value.set_halign(gtk::Align::Start);
+    process_empty_value.set_visible(false);
+    page.append(&process_empty_value);
 
     let process_rows = GtkBox::new(Orientation::Vertical, 6);
     process_rows.set_vexpand(false);
@@ -348,8 +432,12 @@ fn build_window(application: &Application) {
     }
     page.append(&power_row);
 
-    let cpu_state = Rc::new(Cell::new(None));
-    let cpu_for_tick = cpu_state.clone();
+    let (snapshot_receiver, stop_sampler) = spawn_sampler();
+    window.connect_close_request(move |_| {
+        let _ = stop_sampler.try_send(());
+        gtk::glib::Propagation::Proceed
+    });
+    let test_mode = std::env::var_os("VEYRA_MONITOR_TEST_MODE").is_some();
     let cpu_value_tick = cpu_value.clone();
     let cpu_bar_tick = cpu_bar.clone();
     let memory_value_tick = memory_value.clone();
@@ -362,93 +450,184 @@ fn build_window(application: &Application) {
     let process_search_tick = process_search.clone();
     let process_sort_tick = process_sort.clone();
     let process_count_tick = process_count_value.clone();
+    let process_empty_tick = process_empty_value.clone();
     let process_rows_tick = process_rows.clone();
+    let window_tick = window.clone();
+    let mut max_ui_update_ms = 0_u128;
 
-    gtk::glib::timeout_add_seconds_local(2, move || {
-        let (metrics, current_cpu) = read_metrics(cpu_for_tick.get());
-        cpu_for_tick.set(current_cpu);
-
-        if let Some(cpu) = metrics.cpu_percent {
-            cpu_value_tick.set_text(&format!("{cpu:.1}%"));
-            cpu_bar_tick.set_fraction((cpu / 100.0).clamp(0.0, 1.0));
-            cpu_bar_tick.set_text(Some(&format!("{cpu:.0}%")));
-        } else {
-            cpu_value_tick.set_text("Sampling…");
-            cpu_bar_tick.set_fraction(0.0);
-            cpu_bar_tick.set_text(Some("—"));
-        }
-
-        if let (Some(used), Some(total)) = (metrics.memory_used_kib, metrics.memory_total_kib) {
-            let fraction = if total == 0 {
-                0.0
-            } else {
-                used as f64 / total as f64
-            };
-            memory_value_tick.set_text(&format!("{:.2} / {:.2} GiB", gib(used), gib(total)));
-            memory_bar_tick.set_fraction(fraction.clamp(0.0, 1.0));
-            memory_bar_tick.set_text(Some(&format!("{:.0}%", fraction * 100.0)));
-        } else {
-            memory_value_tick.set_text("Unavailable");
-            memory_bar_tick.set_fraction(0.0);
-            memory_bar_tick.set_text(Some("—"));
-        }
-
-        match (metrics.swap_used_kib, metrics.swap_total_kib) {
-            (Some(used), Some(total)) if total > 0 => {
-                let fraction = used as f64 / total as f64;
-                swap_value_tick.set_text(&format!("{:.2} / {:.2} GiB", gib(used), gib(total)));
-                swap_bar_tick.set_fraction(fraction.clamp(0.0, 1.0));
-                swap_bar_tick.set_text(Some(&format!("{:.0}%", fraction * 100.0)));
-            }
-            (Some(_), Some(0)) => {
-                swap_value_tick.set_text("No swap configured");
-                swap_bar_tick.set_fraction(0.0);
-                swap_bar_tick.set_text(Some("—"));
-            }
-            _ => {
-                swap_value_tick.set_text("Unavailable");
-                swap_bar_tick.set_fraction(0.0);
-                swap_bar_tick.set_text(Some("—"));
-            }
-        }
-
-        load_value_tick.set_text(metrics.load_average.as_deref().unwrap_or("Unavailable"));
-        uptime_value_tick.set_text(metrics.uptime.as_deref().unwrap_or("Unavailable"));
-        process_value_tick.set_text(&metrics.process_count.to_string());
-
-        while let Some(child) = process_rows_tick.first_child() {
-            process_rows_tick.remove(&child);
-        }
-        let matching = filter_processes(read_processes(), process_search_tick.text().as_str());
-        let matching_count = matching.len();
-        let visible = if process_sort_tick.selected() == 1 {
-            sort_processes_by_pid(matching, 8)
-        } else {
-            sort_processes(matching, 8)
+    gtk::glib::timeout_add_local(Duration::from_millis(100), move || {
+        let snapshot = match snapshot_receiver.try_recv() {
+            Ok(snapshot) => snapshot,
+            Err(TryRecvError::Empty) => return gtk::glib::ControlFlow::Continue,
+            Err(TryRecvError::Disconnected) => return gtk::glib::ControlFlow::Break,
         };
-        process_count_tick.set_text(&format!(
-            "Showing {} of {matching_count} matching processes",
-            visible.len()
-        ));
-        for process in visible {
-            let row = GtkBox::new(Orientation::Horizontal, 12);
-            let name = Label::new(Some(&format!("{}  ({})", process.name, process.pid)));
-            name.set_halign(gtk::Align::Start);
-            name.set_hexpand(true);
-            let memory = Label::new(Some(&format!(
-                "{:.1} MiB",
-                process.memory_kib as f64 / 1024.0
-            )));
-            memory.set_halign(gtk::Align::End);
-            row.append(&name);
-            row.append(&memory);
-            process_rows_tick.append(&row);
+        let ui_update_ms = apply_snapshot(
+            snapshot,
+            &cpu_value_tick,
+            &cpu_bar_tick,
+            &memory_value_tick,
+            &memory_bar_tick,
+            &swap_value_tick,
+            &swap_bar_tick,
+            &load_value_tick,
+            &uptime_value_tick,
+            &process_value_tick,
+            &process_search_tick,
+            &process_sort_tick,
+            &process_count_tick,
+            &process_empty_tick,
+            &process_rows_tick,
+            &window_tick,
+            test_mode,
+        );
+        max_ui_update_ms = max_ui_update_ms.max(ui_update_ms);
+        if test_mode {
+            println!("VEYRA_MONITOR_UI_UPDATE_MAX_MS={max_ui_update_ms}");
         }
         gtk::glib::ControlFlow::Continue
     });
 
     window.set_child(Some(&page));
     window.present();
+    process_search.grab_focus();
+}
+
+#[allow(clippy::too_many_arguments)]
+fn apply_snapshot(
+    snapshot: SystemSnapshot,
+    cpu_value: &Label,
+    cpu_bar: &ProgressBar,
+    memory_value: &Label,
+    memory_bar: &ProgressBar,
+    swap_value: &Label,
+    swap_bar: &ProgressBar,
+    load_value: &Label,
+    uptime_value: &Label,
+    process_value: &Label,
+    process_search: &SearchEntry,
+    process_sort: &DropDown,
+    process_count_value: &Label,
+    process_empty_value: &Label,
+    process_rows: &GtkBox,
+    window: &ApplicationWindow,
+    test_mode: bool,
+) -> u128 {
+    let started = Instant::now();
+    let metrics = snapshot.metrics;
+    if let Some(cpu) = metrics.cpu_percent {
+        cpu_value.set_text(&format!("{cpu:.1}%"));
+        cpu_bar.set_fraction((cpu / 100.0).clamp(0.0, 1.0));
+        cpu_bar.set_text(Some(&format!("{cpu:.0}%")));
+    } else {
+        cpu_value.set_text("Sampling…");
+        cpu_bar.set_fraction(0.0);
+        cpu_bar.set_text(Some("—"));
+    }
+
+    if let (Some(used), Some(total)) = (metrics.memory_used_kib, metrics.memory_total_kib) {
+        let fraction = if total == 0 {
+            0.0
+        } else {
+            used as f64 / total as f64
+        };
+        memory_value.set_text(&format!("{:.2} / {:.2} GiB", gib(used), gib(total)));
+        memory_bar.set_fraction(fraction.clamp(0.0, 1.0));
+        memory_bar.set_text(Some(&format!("{:.0}%", fraction * 100.0)));
+    } else {
+        memory_value.set_text("Unavailable");
+        memory_bar.set_fraction(0.0);
+        memory_bar.set_text(Some("—"));
+    }
+
+    match (metrics.swap_used_kib, metrics.swap_total_kib) {
+        (Some(used), Some(total)) if total > 0 => {
+            let fraction = used as f64 / total as f64;
+            swap_value.set_text(&format!("{:.2} / {:.2} GiB", gib(used), gib(total)));
+            swap_bar.set_fraction(fraction.clamp(0.0, 1.0));
+            swap_bar.set_text(Some(&format!("{:.0}%", fraction * 100.0)));
+        }
+        (Some(_), Some(0)) => {
+            swap_value.set_text("No swap configured");
+            swap_bar.set_fraction(0.0);
+            swap_bar.set_text(Some("—"));
+        }
+        _ => {
+            swap_value.set_text("Unavailable");
+            swap_bar.set_fraction(0.0);
+            swap_bar.set_text(Some("—"));
+        }
+    }
+
+    load_value.set_text(metrics.load_average.as_deref().unwrap_or("Unavailable"));
+    uptime_value.set_text(metrics.uptime.as_deref().unwrap_or("Unavailable"));
+    process_value.set_text(&metrics.process_count.to_string());
+
+    let query = process_search.text().trim().to_lowercase();
+    let order = ProcessSort::from_selected(process_sort.selected());
+    let matching = filter_processes(snapshot.processes, &query);
+    let matching_count = matching.len();
+    let visible = sort_processes(matching, 8, order);
+    process_count_value.set_text(&format!(
+        "Showing {} of {matching_count} matching processes",
+        visible.len()
+    ));
+    process_empty_value.set_visible(matching_count == 0);
+    while let Some(child) = process_rows.first_child() {
+        process_rows.remove(&child);
+    }
+    for process in &visible {
+        let row = GtkBox::new(Orientation::Horizontal, 12);
+        let name = Label::new(Some(&format!("{}  ({})", process.name, process.pid)));
+        name.set_halign(gtk::Align::Start);
+        name.set_hexpand(true);
+        let memory = Label::new(Some(&format!(
+            "{:.1} MiB",
+            process.memory_kib as f64 / 1024.0
+        )));
+        memory.set_halign(gtk::Align::End);
+        row.append(&name);
+        row.append(&memory);
+        process_rows.append(&row);
+    }
+    let ui_update_ms = started.elapsed().as_millis();
+    if test_mode {
+        let query_label = if query.is_empty() {
+            "<empty>"
+        } else {
+            query.as_str()
+        };
+        let pids = visible
+            .iter()
+            .map(|process| process.pid.to_string())
+            .collect::<Vec<_>>()
+            .join(",");
+        let memory_values = visible
+            .iter()
+            .map(|process| process.memory_kib.to_string())
+            .collect::<Vec<_>>()
+            .join(",");
+        let names = visible
+            .iter()
+            .map(|process| process.name.as_str())
+            .collect::<Vec<_>>()
+            .join("|");
+        println!(
+            "VEYRA_MONITOR_UI_STATE query={query_label} sort={} matches={matching_count} shown={} pids={pids} memory_kib={memory_values} names={names} window_width={} window_height={}",
+            order.label(),
+            visible.len(),
+            window.width(),
+            window.height()
+        );
+        println!(
+            "VEYRA_MONITOR_METRICS cpu_pct={} memory_used_kib={} memory_total_kib={} process_count={} sample_ms={} ui_update_ms={ui_update_ms}",
+            metrics.cpu_percent.map_or_else(|| "unavailable".to_owned(), |value| format!("{value:.1}")),
+            metrics.memory_used_kib.map_or_else(|| "unavailable".to_owned(), |value| value.to_string()),
+            metrics.memory_total_kib.map_or_else(|| "unavailable".to_owned(), |value| value.to_string()),
+            metrics.process_count,
+            snapshot.sample_duration_ms,
+        );
+    }
+    ui_update_ms
 }
 
 fn add_metric(grid: &Grid, title: &str, value: &Label, bar: &ProgressBar, row: i32) {
@@ -500,7 +679,7 @@ fn confirm_power_action(parent: &ApplicationWindow, action: &'static str, prompt
 mod tests {
     use super::{
         cpu_counters, cpu_usage, filter_processes, format_uptime, memory_values, sort_processes,
-        sort_processes_by_pid, swap_values, ProcessInfo,
+        swap_values, ProcessInfo, ProcessSort,
     };
 
     #[test]
@@ -559,7 +738,7 @@ mod tests {
                 memory_kib: 900,
             },
         ];
-        let sorted = sort_processes(sample, 1);
+        let sorted = sort_processes(sample, 1, ProcessSort::MemoryDescending);
         assert_eq!(sorted.len(), 1);
         assert_eq!(sorted[0].name, "large");
     }
@@ -586,7 +765,7 @@ mod tests {
     }
 
     #[test]
-    fn process_sorting_by_pid_is_ascending_and_limited() {
+    fn process_sorting_supports_both_memory_directions() {
         let sample = vec![
             ProcessInfo {
                 pid: 22,
@@ -599,9 +778,30 @@ mod tests {
                 memory_kib: 100,
             },
         ];
-        let sorted = sort_processes_by_pid(sample, 1);
-        assert_eq!(sorted.len(), 1);
-        assert_eq!(sorted[0].pid, 11);
+        let descending = sort_processes(sample.clone(), 8, ProcessSort::MemoryDescending);
+        let ascending = sort_processes(sample, 8, ProcessSort::MemoryAscending);
+        assert_eq!(descending[0].memory_kib, 800);
+        assert_eq!(ascending[0].memory_kib, 100);
+    }
+
+    #[test]
+    fn process_sorting_supports_both_pid_directions() {
+        let sample = vec![
+            ProcessInfo {
+                pid: 22,
+                name: "second".to_owned(),
+                memory_kib: 800,
+            },
+            ProcessInfo {
+                pid: 11,
+                name: "first".to_owned(),
+                memory_kib: 100,
+            },
+        ];
+        let ascending = sort_processes(sample.clone(), 8, ProcessSort::PidAscending);
+        let descending = sort_processes(sample, 8, ProcessSort::PidDescending);
+        assert_eq!(ascending[0].pid, 11);
+        assert_eq!(descending[0].pid, 22);
     }
 
     #[test]
