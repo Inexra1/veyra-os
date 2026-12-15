@@ -1,62 +1,93 @@
 # Veyra live image
 
-The live image is the next packaging milestone. The current configuration is
-an initial amd64 Debian stable live-build setup, not yet a validated release
-image.
+The live image is an amd64 Debian 13 (Trixie) prototype. Its build and
+verification scripts describe intended checks; they are not evidence that this
+branch has produced a bootable ISO or passed the graphical-session test.
 
 ## Build
 
-On a Debian development system, install `live-build` and the build dependencies
-required by the selected Debian release. From the repository root:
+Build the Debian application package on a system with the Rust and GTK4
+layer-shell development dependencies installed:
 
 ```sh
 sh packaging/build-deb.sh
-sudo sh scripts/build-live-image.sh
 ```
 
-The script creates its working tree under `target/live-build`, copies the
-Veyra application package and greetd hook into the live-build tree, configures
-Debian live-build to use the moving `stable` suite, explicitly selects Debian
-mode and Debian package mirrors, ignores host-level live-build defaults, disables the optional generic APT Contents index and automatic firmware discovery (Ubuntu's packaged live-build 3.0~a57 requests a suite-root Contents URL that Debian does not publish). Instead, the image explicitly installs the firmware metapackage plus common Intel, Intel Wi-Fi, and Realtek firmware packages, and uses live-build's dedicated kernel stage with the Debian `linux-image` package
-stub and explicit `amd64` flavour. This makes live-build install the
-`linux-image-amd64` metapackage and stage the resulting kernel and initramfs in
-the locations expected by the ISO bootloader. The kernel metapackage is therefore
-intentionally absent from the general package list, avoiding two competing
-kernel installation paths. The script then invokes `lb build`. The package is deliberately not placed in `packages.chroot`: live-build builds a temporary signed local APT repository for that directory, which triggers interactive GnuPG key generation and fails in headless CI. Instead, a normal chroot hook installs the staged `.deb` directly with APT after the base package list is installed. This matters when building on Ubuntu-based CI runners:
-their system defaults must not redirect a Debian image build to Ubuntu.
-The live-build configuration explicitly sets `--initramfs live-boot` and `--initsystem systemd`; this makes live-build generate its backend package list with `live-config-systemd` instead of inheriting its default init-system choice. The package list also selects `systemd-sysv`. A chroot APT preference rejects the SysV backend and SysV init packages as a second guard. The CI dependency preflight applies the same preference before resolving the complete runtime package set, so this backend choice is checked before the expensive ISO build. The image is configured for the Debian live user `user` and enables greetd to
-start the Veyra Wayland session automatically. If that session exits, greetd
-falls back to the text greeter. The Debian installer is deliberately disabled using the `false` value, which is accepted by the Ubuntu 24.04 live-build version used in CI (3.0~a57) as well as newer Debian live-build releases; `none` is not accepted by that CI version. This is still a prototype, so the first image cannot be mistaken for a tested installer.
-The ISO output remains inside that build directory.
+Run live-build from Debian 13 Trixie with the build dependencies listed below,
+or use the GitHub Actions workflow, which performs the image build in a
+privileged `debian:trixie-slim` container:
 
-A GitHub Actions workflow named **Build Veyra live ISO** is available under
-Actions. It can be started manually with **Run workflow** and also runs
-automatically when the desktop, live-image configuration, packaging scripts or
-workflow itself change on the main branch. It uploads the ISO plus SHA-256
-checksum as a short-lived artifact. Image builds are large and can take a while.
-The first successful artifact still needs to be boot-tested in a virtual machine.
+```sh
+sudo apt-get install live-build debootstrap debian-archive-keyring ca-certificates \
+    gnupg squashfs-tools xorriso isolinux syslinux-common grub-pc-bin \
+    grub-efi-amd64-bin mtools dosfstools
+sh scripts/check-live-build-config.sh
+sudo sh scripts/build-live-image.sh
+sh scripts/verify-live-image.sh target/live-build/*.iso
+```
 
-The workflow also writes `BUILD-INFO.txt` beside the ISO. It records the Veyra
-version, target architecture, ISO filename and byte size, SHA-256 digest, source
-commit and UTC build completion time. The manifest writer is exercised in CI
-with a small fixture image; this tests metadata generation, not the live ISO
-itself. The workflow returns ownership of the root-built image directory to the
-runner before generating checksums and uploading artifacts.
+Keep exactly one `veyra-desktop_*.deb` in `target/`. The image builder replaces
+`target/live-build/` on each run. After an interrupted build, ensure no chroot
+mounts remain before cleaning or rebuilding.
 
-See [LIVE-IMAGE-VALIDATION.md](LIVE-IMAGE-VALIDATION.md) for the VM boot and
-artifact verification checklist. It is a plan; tests remain pending until
-recorded against an actual artifact.
+## Build policy
 
-## Current limits
+- The target is the `trixie` suite by codename, not a moving alias. Debian
+  live-build uses explicit Debian main and Trixie security mirrors; review the
+  package archive and security suite together on release upgrades.
+- APT uses `main contrib non-free-firmware`. Firmware is explicitly selected
+  rather than auto-discovered. Recommends and retained APT indices are off.
+  The init preference excludes SysV; live-config uses systemd. Since
+  `live-config` only recommends `user-setup`, that account-creation backend is
+  listed explicitly: without recommendations it is otherwise absent and the
+  `user` account required by greetd is never created.
+- The package list omits `linux-image-amd64`; live-build's dedicated kernel
+  stage selects it and stages the kernel/initramfs for the ISO.
+- The Veyra package is staged in `includes.chroot`, not `packages.chroot`, so
+  live-build does not generate a temporary signed local APT repository.
+  Ordered hook `0800` installs the package with APT before hook `0900` reads its
+  greetd template and enables autologin as the Debian live user `user`.
+- The QEMU readiness reporter and systemd unit are included in the image but
+  run only when `veyra.qemu_test=1` is present on the kernel command line.
 
-- amd64 only; other architectures are not configured.
-- The Debian suite is `stable`, so rebuilds can change as Debian stable moves.
-- Builds explicitly use Debian mirrors and ignore host live-build defaults.
-- Package availability and all dependency names still require validation on
-  the actual target release.
-- The live session's greetd configuration, default live user, persistence,
-  installer flow, graphics drivers and shutdown behavior are not yet
-  configured or validated.
-- The script does not write to disks, install to a computer, or change the
-  host system's boot configuration.
-- An ISO build succeeding does not prove that it boots or works on hardware.
+## CI and verification
+
+**Build Veyra live ISO** runs manually and for relevant trusted pull requests
+and main-branch changes. The Ubuntu runner builds the Debian package and
+provides graphical/ISO verification tools. A privileged Debian Trixie
+container simulates APT resolution with the image's package list and init
+preference, installs the Debian live-build toolchain, and builds the ISO. The
+workflow checks out code without persisting a GitHub token because live-build
+runs repository hooks as root inside that container.
+
+`scripts/verify-live-image.sh` inspects the resulting ISO itself: BIOS and UEFI
+El Torito entries, live kernel/initramfs, SquashFS, expected Veyra executables,
+and the embedded greetd configuration. This is a structural check, not a boot
+test. The workflow then runs `scripts/test-live-kernel-boot.sh`, which boots the
+ISO's actual live kernel and initramfs in QEMU, checks the Veyra Wayland session,
+and captures a nonblank virtual framebuffer and guest/host diagnostics.
+
+The QEMU test deliberately bypasses the ISO bootloader. It does not prove BIOS
+or UEFI boot, interactive usability, or physical-hardware compatibility. The
+QEMU-only session wrapper selects GTK's Cairo renderer because the CI's Mesa
+llvmpipe driver segfaulted in the TCG virtual GPU; normal sessions retain GTK's
+default renderer selection. The test checks that labwc, panel, dock, Mako and
+the Wayland socket survive a continuous two-minute idle observation and that
+no related segmentation fault occurs. It then samples guest RAM and CPU, with
+host QEMU RSS and CPU measured separately. Guest resources are sized from the
+available host runner capacity with host headroom; the test does not apply an
+artificial CPU, RAM, disk, or I/O limit. TCG does not emulate a fixed guest CPU
+frequency or physical RAM timings. These are CI smoke-test measurements, not
+target-laptop benchmarks.
+
+The workflow writes `BUILD-INFO.txt` beside the ISO, including version,
+architecture, filename, size, SHA-256, source commit, and build time. The
+metadata writer's fixture test checks metadata generation only. A successful
+package build, ISO structural inspection, or direct-kernel QEMU test is not a
+substitute for full BIOS/UEFI, interactive, or hardware testing.
+
+See [LIVE-IMAGE-VALIDATION.md](LIVE-IMAGE-VALIDATION.md) for the outstanding
+manual VM and hardware acceptance checklist. The ISO is not a release until
+those gates are completed and documented. The build does not install to a
+computer or change the host's boot configuration; the installer remains
+preflight-only and read-only.

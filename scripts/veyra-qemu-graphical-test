@@ -1,0 +1,451 @@
+#!/bin/sh
+# Guest-side readiness and resource report, enabled only for QEMU tests.
+set -eu
+
+# The test passes console=ttyS0; /dev/console routes these markers to serial.
+exec > /dev/console 2>&1
+printf '%s\n' 'VEYRA_GRAPHICAL_SESSION_REPORT_BEGIN'
+failures=0
+report_check() {
+    label=$1
+    result=$2
+    printf 'VEYRA_GRAPHICAL_CHECK_%s=%s\n' "$label" "$result"
+    if [ "$result" != PASS ]; then
+        failures=$((failures + 1))
+    fi
+}
+
+user_uid=$(id -u user 2>/dev/null || true)
+if [ -n "$user_uid" ] && [ "$user_uid" -gt 0 ]; then
+    report_check live_user PASS
+else
+    report_check live_user FAIL
+fi
+
+# graphical.target alone is not sufficient: wait for a real Wayland compositor,
+# its layer-shell panel/dock, and a connected virtual DRM output.
+deadline=$(( $(date +%s) + 180 ))
+labwc_pid=
+panel_pid=
+dock_pid=
+mako_pid=
+wayland_display=
+runtime_dir="/run/user/${user_uid:-missing}"
+wayland_socket=
+drm_connector=
+while [ "$(date +%s)" -lt "$deadline" ]; do
+    if systemctl is-active --quiet graphical.target; then
+        graphical_target=PASS
+    else
+        graphical_target=FAIL
+    fi
+    if systemctl is-active --quiet greetd.service; then
+        greetd=PASS
+    else
+        greetd=FAIL
+    fi
+
+    if [ -n "$user_uid" ]; then
+        labwc_pid=$(pgrep -u "$user_uid" -x labwc 2>/dev/null | head -n 1 || true)
+        panel_pid=$(pgrep -u "$user_uid" -x veyra-panel 2>/dev/null | head -n 1 || true)
+        dock_pid=$(pgrep -u "$user_uid" -x veyra-dock 2>/dev/null | head -n 1 || true)
+        mako_pid=$(pgrep -u "$user_uid" -x mako 2>/dev/null | head -n 1 || true)
+    fi
+
+    wayland_display=
+    runtime_dir="/run/user/${user_uid:-missing}"
+    client_pid=${panel_pid:-$labwc_pid}
+    if [ -n "$client_pid" ] && [ -r "/proc/$client_pid/environ" ]; then
+        client_environment=$(tr '\000' '\n' < "/proc/$client_pid/environ")
+        wayland_display=$(printf '%s\n' "$client_environment" | sed -n 's/^WAYLAND_DISPLAY=//p' | head -n 1)
+        session_runtime_dir=$(printf '%s\n' "$client_environment" | sed -n 's/^XDG_RUNTIME_DIR=//p' | head -n 1)
+        [ -z "$session_runtime_dir" ] || runtime_dir=$session_runtime_dir
+    fi
+
+    wayland_socket=
+    case "$wayland_display" in
+        /*) [ -S "$wayland_display" ] && wayland_socket=$wayland_display ;;
+        ?*) [ -S "$runtime_dir/$wayland_display" ] && wayland_socket="$runtime_dir/$wayland_display" ;;
+    esac
+    if [ -z "$wayland_socket" ]; then
+        for socket_file in "$runtime_dir"/wayland-*; do
+            [ -S "$socket_file" ] || continue
+            wayland_socket=$socket_file
+            break
+        done
+    fi
+
+    drm_connector=
+    for status_file in /sys/class/drm/card*-*/status; do
+        [ -r "$status_file" ] || continue
+        if [ "$(cat "$status_file")" = connected ]; then
+            drm_connector=${status_file%/status}
+            break
+        fi
+    done
+
+    if [ "$graphical_target" = PASS ] && [ "$greetd" = PASS ] \
+        && [ -n "$labwc_pid" ] && [ -n "$panel_pid" ] && [ -n "$dock_pid" ] \
+        && [ -n "$mako_pid" ] && [ -n "$wayland_socket" ] \
+        && [ -n "$drm_connector" ]; then
+        break
+    fi
+    sleep 2
+done
+
+report_check graphical_target "${graphical_target:-FAIL}"
+report_check greetd_service "${greetd:-FAIL}"
+if [ -r /etc/greetd/config.toml ] && awk '
+    /^\[initial_session\]$/ { in_initial = 1; next }
+    /^\[/ { in_initial = 0 }
+    in_initial && $0 == "command = \"/usr/bin/veyra-session\"" { command_ok = 1 }
+    in_initial && $0 == "user = \"user\"" { user_ok = 1 }
+    END { exit !(command_ok && user_ok) }
+' /etc/greetd/config.toml; then
+    report_check greetd_live_user_config PASS
+else
+    report_check greetd_live_user_config FAIL
+fi
+[ -n "$labwc_pid" ] && report_check labwc_process PASS || report_check labwc_process FAIL
+[ -n "$panel_pid" ] && report_check panel_process PASS || report_check panel_process FAIL
+[ -n "$dock_pid" ] && report_check dock_process PASS || report_check dock_process FAIL
+[ -n "$mako_pid" ] && report_check mako_process PASS || report_check mako_process FAIL
+[ -n "$wayland_socket" ] && report_check wayland_socket PASS || report_check wayland_socket FAIL
+[ -n "$drm_connector" ] && report_check drm_display_connected PASS || report_check drm_display_connected FAIL
+
+if [ -n "$labwc_pid" ] && [ -r "/proc/$labwc_pid/environ" ]; then
+    session_environment=$(tr '\000' '\n' < "/proc/$labwc_pid/environ")
+    if printf '%s\n' "$session_environment" | grep -Fxq 'XDG_SESSION_TYPE=wayland' \
+        && printf '%s\n' "$session_environment" | grep -Fxq 'XDG_SESSION_DESKTOP=veyra' \
+        && printf '%s\n' "$session_environment" | grep -Fxq 'XDG_CURRENT_DESKTOP=Veyra'; then
+        report_check veyra_wayland_session_identity PASS
+    else
+        report_check veyra_wayland_session_identity FAIL
+    fi
+else
+    report_check veyra_wayland_session_identity FAIL
+fi
+
+if [ "$failures" -ne 0 ]; then
+    printf '%s\n' 'VEYRA_GRAPHICAL_FAILURE_DIAGNOSTICS_BEGIN'
+    printf 'LIVE_USER_RUNTIME_DIR=%s\n' "$runtime_dir"
+    getent passwd user 2>&1 || true
+    id user 2>&1 || true
+    ls -la "$runtime_dir" 2>&1 || true
+    printf '%s\n' 'LIVE_USER_AND_DESKTOP_PROCESSES:'
+    ps -eo pid,user,comm,%cpu,rss,args --sort=-rss | head -n 30 || true
+    printf '%s\n' 'GREETD_AND_GRAPHICAL_SYSTEMD_STATUS:'
+    systemctl --no-pager --full status live-config.service greetd.service graphical.target 2>&1 || true
+    printf '%s\n' 'RECENT_LIVE_CONFIG_AND_GREETD_JOURNAL:'
+    journalctl -b --no-pager -u live-config.service -u greetd.service -n 100 2>&1 || true
+    printf '%s\n' 'RECENT_SYSTEM_JOURNAL:'
+    journalctl -b --no-pager -n 100 2>&1 || true
+    printf '%s\n' 'VEYRA_GRAPHICAL_FAILURE_DIAGNOSTICS_END'
+    printf 'VEYRA_GRAPHICAL_SESSION_RESULT=FAIL checks=%s\n' "$failures"
+    printf '%s\n' 'VEYRA_GRAPHICAL_SESSION_REPORT_END'
+    exit 1
+fi
+
+printf '%s\n' 'VEYRA_GRAPHICAL_DESKTOP_READY=PASS'
+# Observe the same compositor and shell components throughout a full two-minute
+# idle window; record any exit/restart transitions instead of checking only the
+# final snapshot.
+idle_state_file=/run/veyra-graphical-idle-processes
+: > "$idle_state_file"
+for process_name in labwc veyra-panel veyra-dock mako; do
+    if pgrep -u "$user_uid" -x "$process_name" >/dev/null 2>&1; then
+        printf '%s running\n' "$process_name" >> "$idle_state_file"
+    else
+        printf '%s stopped\n' "$process_name" >> "$idle_state_file"
+    fi
+done
+idle_started_epoch=$(date +%s)
+idle_elapsed=0
+while [ "$idle_elapsed" -lt 120 ]; do
+    for process_name in labwc veyra-panel veyra-dock mako; do
+        if pgrep -u "$user_uid" -x "$process_name" >/dev/null 2>&1; then
+            current_state=running
+        else
+            current_state=stopped
+        fi
+        previous_state=$(awk -v name="$process_name" '$1 == name { print $2 }' "$idle_state_file")
+        if [ "$current_state" != "$previous_state" ]; then
+            printf 'DESKTOP_PROCESS_STATE_CHANGE=%s:%s->%s elapsed_seconds=%s\n' \
+                "$process_name" "$previous_state" "$current_state" "$idle_elapsed"
+            awk -v name="$process_name" '$1 != name' "$idle_state_file" > "$idle_state_file.tmp"
+            printf '%s %s\n' "$process_name" "$current_state" >> "$idle_state_file.tmp"
+            mv "$idle_state_file.tmp" "$idle_state_file"
+        fi
+    done
+    sleep 5
+    idle_elapsed=$(( $(date +%s) - idle_started_epoch ))
+done
+printf 'Guest_desktop_stability_observation_seconds=%s\n' "$idle_elapsed"
+awk '/MemTotal:/ {total=$2} /MemAvailable:/ {available=$2} END {
+  used=total-available
+  printf "Guest_RAM_total_kB=%d\nGuest_RAM_available_kB=%d\nGuest_RAM_used_kB=%d\nGuest_RAM_used_percent=%.1f\n", total, available, used, (total ? used*100/total : 0)
+}' /proc/meminfo
+read_cpu() {
+    awk '/^cpu / {idle=$5+$6; total=0; for (i=2; i<=NF; i++) total+=$i; print total, idle}' /proc/stat
+}
+set -- $(read_cpu)
+total1=$1
+idle1=$2
+sleep 5
+set -- $(read_cpu)
+total2=$1
+idle2=$2
+awk -v t1="$total1" -v i1="$idle1" -v t2="$total2" -v i2="$idle2" 'BEGIN {
+  dt=t2-t1; di=i2-i1; busy=(dt>0 ? (dt-di)*100/dt : 0)
+  printf "Guest_CPU_busy_percent_over_5s=%.1f\n", busy
+}'
+printf '%s\n' 'Top_processes_by_RAM_RSS:'
+ps -eo pid,user,comm,%cpu,rss --sort=-rss | head -n 10
+process_sample=/run/veyra-graphical-process-sample
+: > "$process_sample"
+for process_name in labwc veyra-panel veyra-dock mako; do
+    process_pid=$(pgrep -u "$user_uid" -x "$process_name" 2>/dev/null | head -n 1 || true)
+    if [ -n "$process_pid" ] && [ -r "/proc/$process_pid/stat" ]; then
+        process_rss=$(ps -p "$process_pid" -o rss= | tr -d ' ')
+        process_ticks=$(awk '{ print $14 + $15 }' "/proc/$process_pid/stat")
+        printf '%s %s %s %s\n' "$process_name" "$process_pid" "$process_rss" "$process_ticks" >> "$process_sample"
+    else
+        printf 'Guest_process_%s=status_not_running\n' "$process_name"
+    fi
+done
+clock_ticks=$(getconf CLK_TCK)
+sleep 5
+while read -r process_name process_pid process_rss process_ticks_before; do
+    [ -n "$process_pid" ] || continue
+    if [ -r "/proc/$process_pid/stat" ]; then
+        process_ticks_after=$(awk '{ print $14 + $15 }' "/proc/$process_pid/stat")
+        process_cpu=$(awk -v before="$process_ticks_before" -v after="$process_ticks_after" -v hz="$clock_ticks" \
+            'BEGIN { printf "%.2f", (after-before)*100/(hz*5) }')
+        printf 'Guest_process_%s_PID=%s_RSS_instant_kB=%s_CPU_avg_5s_percent_of_one_vCPU=%s\n' \
+            "$process_name" "$process_pid" "$process_rss" "$process_cpu"
+    else
+        printf 'Guest_process_%s_PID=%s_exited_during_sample\n' "$process_name" "$process_pid"
+    fi
+done < "$process_sample"
+
+idle_labwc_pid=$(pgrep -u "$user_uid" -x labwc 2>/dev/null | head -n 1 || true)
+idle_panel_pid=$(pgrep -u "$user_uid" -x veyra-panel 2>/dev/null | head -n 1 || true)
+idle_dock_pid=$(pgrep -u "$user_uid" -x veyra-dock 2>/dev/null | head -n 1 || true)
+idle_mako_pid=$(pgrep -u "$user_uid" -x mako 2>/dev/null | head -n 1 || true)
+[ -n "$idle_labwc_pid" ] && report_check idle_labwc_process PASS || report_check idle_labwc_process FAIL
+[ -n "$idle_panel_pid" ] && report_check idle_panel_process PASS || report_check idle_panel_process FAIL
+[ -n "$idle_dock_pid" ] && report_check idle_dock_process PASS || report_check idle_dock_process FAIL
+[ -n "$idle_mako_pid" ] && report_check idle_mako_process PASS || report_check idle_mako_process FAIL
+[ -S "$wayland_socket" ] && report_check idle_wayland_socket PASS || report_check idle_wayland_socket FAIL
+if systemctl is-active --quiet greetd.service; then
+    report_check idle_greetd_service PASS
+else
+    report_check idle_greetd_service FAIL
+fi
+if journalctl -b -k --no-pager 2>/dev/null \
+    | grep -Eqi '(labwc|veyra-panel|veyra-dock|mako|llvmpipe).*segfault|segfault.*(labwc|veyra-panel|veyra-dock|mako|llvmpipe)'; then
+    report_check idle_no_desktop_segfault FAIL
+else
+    report_check idle_no_desktop_segfault PASS
+fi
+if [ "$failures" -ne 0 ]; then
+    printf '%s\n' 'DESKTOP_IDLE_STABILITY_DIAGNOSTICS:'
+    ps -eo pid,ppid,stat,user,comm,%cpu,rss,args --sort=-rss | head -n 40 || true
+    journalctl -b --no-pager | grep -Ei 'veyra-(panel|dock)|labwc|segfault|core dumped|killed process|oom-kill|gtk|gdk|wayland' | tail -n 100 || true
+    if command -v coredumpctl >/dev/null 2>&1; then
+        coredumpctl list --no-pager 2>&1 | tail -n 40 || true
+    fi
+    printf 'VEYRA_GRAPHICAL_SESSION_RESULT=FAIL idle_checks=%s\n' "$failures"
+    printf '%s\n' 'VEYRA_GRAPHICAL_SESSION_REPORT_END'
+    exit 1
+fi
+
+dbus_address=$(printf '%s\n' "$session_environment" | sed -n 's/^DBUS_SESSION_BUS_ADDRESS=//p' | head -n 1)
+[ -n "$dbus_address" ] || dbus_address="unix:path=$runtime_dir/bus"
+monitor_app_pid=
+monitor_runner_pid=
+launch_monitor() {
+    runuser -u user -- env \
+        HOME=/home/user USER=user LOGNAME=user PATH=/usr/bin:/bin \
+        XDG_RUNTIME_DIR="$runtime_dir" WAYLAND_DISPLAY="$wayland_display" \
+        DBUS_SESSION_BUS_ADDRESS="$dbus_address" \
+        XDG_SESSION_TYPE=wayland XDG_SESSION_DESKTOP=veyra XDG_CURRENT_DESKTOP=Veyra \
+        GTK_A11Y=none GSK_RENDERER=cairo \
+        VEYRA_MONITOR_TEST_MODE=1 /usr/bin/veyra-monitor >/dev/console 2>&1 &
+    monitor_runner_pid=$!
+    monitor_app_pid=
+    monitor_deadline=$(( $(date +%s) + 30 ))
+    while [ "$(date +%s)" -lt "$monitor_deadline" ]; do
+        monitor_app_pid=$(pgrep -u "$user_uid" -x veyra-monitor 2>/dev/null | head -n 1 || true)
+        [ -z "$monitor_app_pid" ] || break
+        sleep 1
+    done
+    [ -n "$monitor_app_pid" ]
+}
+wait_for_monitor_close() {
+    close_deadline=$(( $(date +%s) + 90 ))
+    while [ "$(date +%s)" -lt "$close_deadline" ]; do
+        if ! pgrep -u "$user_uid" -x veyra-monitor >/dev/null 2>&1; then
+            wait "$monitor_runner_pid"
+            return 0
+        fi
+        sleep 1
+    done
+    return 1
+}
+
+if launch_monitor; then
+    report_check monitor_launch PASS
+    printf 'VEYRA_MONITOR_UI_READY=PASS pid=%s\n' "$monitor_app_pid"
+else
+    report_check monitor_launch FAIL
+fi
+
+# Keep the real GTK application open while the host-side QEMU input test
+# exercises search, all sort directions, empty/cleared queries and resize.
+# Sample RSS and process CPU independently at five-second intervals for a
+# minute, covering repeated two-second UI refreshes.
+if [ -n "$monitor_app_pid" ]; then
+    monitor_clock_ticks=$(getconf CLK_TCK)
+    read_guest_memory_kb() {
+        awk '
+            /^MemTotal:/ { total = $2 }
+            /^MemAvailable:/ { available = $2 }
+            END {
+                if (total && available <= total) {
+                    printf "%d %d %d\n", total, total - available, available
+                } else {
+                    print "0 0 0"
+                }
+            }
+        ' /proc/meminfo
+    }
+    set -- $(read_guest_memory_kb)
+    guest_mem_total_start_kb=$1
+    guest_mem_used_start_kb=$2
+    guest_mem_available_start_kb=$3
+    monitor_start_epoch=$(date +%s)
+    monitor_start_ticks=$(awk '{ print $14 + $15 }' "/proc/$monitor_app_pid/stat")
+    monitor_first_rss=$(ps -p "$monitor_app_pid" -o rss= | tr -d ' ')
+    monitor_min_rss=$monitor_first_rss
+    monitor_max_rss=$monitor_first_rss
+    monitor_previous_ticks=$monitor_start_ticks
+    monitor_previous_epoch=$monitor_start_epoch
+    monitor_max_cpu=0
+    monitor_sample_count=0
+    monitor_last_rss=$monitor_first_rss
+    for sample_index in $(seq 1 12); do
+        sleep 5
+        if ! kill -0 "$monitor_app_pid" 2>/dev/null; then
+            report_check monitor_alive_during_refresh FAIL
+            break
+        fi
+        monitor_last_rss=$(ps -p "$monitor_app_pid" -o rss= | tr -d ' ')
+        monitor_current_ticks=$(awk '{ print $14 + $15 }' "/proc/$monitor_app_pid/stat")
+        monitor_current_epoch=$(date +%s)
+        monitor_elapsed=$((monitor_current_epoch - monitor_previous_epoch))
+        if [ "$monitor_elapsed" -gt 0 ]; then
+            monitor_cpu=$(awk -v before="$monitor_previous_ticks" -v after="$monitor_current_ticks" \
+                -v hz="$monitor_clock_ticks" -v elapsed="$monitor_elapsed" \
+                'BEGIN { printf "%.2f", (after-before)*100/(hz*elapsed) }')
+            awk -v current="$monitor_cpu" -v maximum="$monitor_max_cpu" \
+                'BEGIN { exit !(current > maximum) }' && monitor_max_cpu=$monitor_cpu
+        fi
+        [ "$monitor_last_rss" -ge "$monitor_min_rss" ] || monitor_min_rss=$monitor_last_rss
+        [ "$monitor_last_rss" -le "$monitor_max_rss" ] || monitor_max_rss=$monitor_last_rss
+        monitor_previous_ticks=$monitor_current_ticks
+        monitor_previous_epoch=$monitor_current_epoch
+        monitor_sample_count=$sample_index
+    done
+    monitor_end_epoch=$(date +%s)
+    monitor_end_ticks=$(awk '{ print $14 + $15 }' "/proc/$monitor_app_pid/stat" 2>/dev/null || echo "$monitor_previous_ticks")
+    monitor_total_elapsed=$((monitor_end_epoch - monitor_start_epoch))
+    monitor_average_cpu=$(awk -v before="$monitor_start_ticks" -v after="$monitor_end_ticks" \
+        -v hz="$monitor_clock_ticks" -v elapsed="$monitor_total_elapsed" \
+        'BEGIN { printf "%.2f", (elapsed > 0 ? (after-before)*100/(hz*elapsed) : 0) }')
+    monitor_rss_growth=$((monitor_last_rss - monitor_first_rss))
+    set -- $(read_guest_memory_kb)
+    guest_mem_total_end_kb=$1
+    guest_mem_used_end_kb=$2
+    guest_mem_available_end_kb=$3
+    printf 'VEYRA_MONITOR_RESOURCE sample_count=%s window_seconds=%s rss_start_kb=%s rss_min_kb=%s rss_max_kb=%s rss_end_kb=%s rss_growth_kb=%s cpu_avg_percent_one_vcpu=%s cpu_max_5s_percent_one_vcpu=%s guest_mem_total_start_kb=%s guest_mem_used_start_kb=%s guest_mem_available_start_kb=%s guest_mem_total_end_kb=%s guest_mem_used_end_kb=%s guest_mem_available_end_kb=%s\n' \
+        "$monitor_sample_count" "$monitor_total_elapsed" "$monitor_first_rss" \
+        "$monitor_min_rss" "$monitor_max_rss" "$monitor_last_rss" "$monitor_rss_growth" \
+        "$monitor_average_cpu" "$monitor_max_cpu" "$guest_mem_total_start_kb" \
+        "$guest_mem_used_start_kb" "$guest_mem_available_start_kb" \
+        "$guest_mem_total_end_kb" "$guest_mem_used_end_kb" "$guest_mem_available_end_kb"
+    if [ "$monitor_sample_count" -eq 12 ] && [ "$monitor_rss_growth" -lt 65536 ] \
+        && awk -v cpu="$monitor_average_cpu" 'BEGIN { exit !(cpu < 25) }'; then
+        report_check monitor_refresh_resource_window PASS
+    else
+        report_check monitor_refresh_resource_window FAIL
+    fi
+    printf '%s\n' 'VEYRA_MONITOR_RESOURCE_WINDOW_END'
+
+    if wait_for_monitor_close; then
+        report_check monitor_close PASS
+        printf '%s\n' 'VEYRA_MONITOR_CLOSE_PASS'
+    else
+        report_check monitor_close FAIL
+    fi
+    if launch_monitor; then
+        report_check monitor_reopen PASS
+        printf 'VEYRA_MONITOR_REOPEN_READY=PASS pid=%s\n' "$monitor_app_pid"
+        if wait_for_monitor_close; then
+            report_check monitor_reopen_close PASS
+            printf '%s\n' 'VEYRA_MONITOR_REOPEN_CLOSE_PASS'
+        else
+            report_check monitor_reopen_close FAIL
+        fi
+    else
+        report_check monitor_reopen FAIL
+    fi
+fi
+
+# Re-check the baseline desktop after Monitor closes and reopens so its test
+# cannot silently disrupt labwc, the panel, dock, Mako or the Wayland socket.
+if systemctl is-active --quiet greetd.service; then
+    report_check post_monitor_greetd PASS
+else
+    report_check post_monitor_greetd FAIL
+fi
+if pgrep -u "$user_uid" -x labwc >/dev/null 2>&1; then
+    report_check post_monitor_labwc PASS
+else
+    report_check post_monitor_labwc FAIL
+fi
+if pgrep -u "$user_uid" -x veyra-panel >/dev/null 2>&1; then
+    report_check post_monitor_panel PASS
+else
+    report_check post_monitor_panel FAIL
+fi
+if pgrep -u "$user_uid" -x veyra-dock >/dev/null 2>&1; then
+    report_check post_monitor_dock PASS
+else
+    report_check post_monitor_dock FAIL
+fi
+if pgrep -u "$user_uid" -x mako >/dev/null 2>&1; then
+    report_check post_monitor_mako PASS
+else
+    report_check post_monitor_mako FAIL
+fi
+if [ -S "$wayland_socket" ]; then
+    report_check post_monitor_wayland_socket PASS
+else
+    report_check post_monitor_wayland_socket FAIL
+fi
+if journalctl -b --no-pager 2>/dev/null \
+    | grep -Eqi 'veyra-monitor.*segfault|segfault.*veyra-monitor'; then
+    report_check post_monitor_no_segfault FAIL
+else
+    report_check post_monitor_no_segfault PASS
+fi
+
+printf '%s\n' 'QEMU_CPU_frequency_note=TCG_does_not_emulate_a_fixed_guest_CPU_frequency'
+printf '%s\n' 'QEMU_physical_RAM_timings_note=not_emulated'
+if [ "$failures" -eq 0 ]; then
+    printf '%s\n' 'VEYRA_GRAPHICAL_SESSION_RESULT=PASS'
+else
+    printf 'VEYRA_GRAPHICAL_SESSION_RESULT=FAIL monitor_checks=%s\n' "$failures"
+fi
+printf '%s\n' 'VEYRA_GRAPHICAL_SESSION_REPORT_END'

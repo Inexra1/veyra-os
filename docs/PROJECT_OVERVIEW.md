@@ -8,7 +8,7 @@ Veyra is not a new kernel or a Linux system written entirely from scratch. It co
 
 The visual direction takes inspiration from the simplicity and spatial organization of modern desktop environments, while retaining its own identity, interface, icons and implementation. Veyra does not intend to copy another operating system or reuse third-party application branding.
 
-> **Development status:** Veyra is an early prototype. The repository contains desktop applications, configuration, packaging and live-image build infrastructure, but a successful bootable ISO and a tested installer have not yet been verified.
+> **Development status:** Veyra is an early prototype. Rust/package CI and a live ISO graphical QEMU session smoke test have passed on the active development branch. Full BIOS/UEFI bootloader startup, interactive desktop usability, hardware support and a write-capable installer remain unverified.
 
 ## Project goals
 
@@ -39,7 +39,7 @@ This approach avoids maintaining a custom kernel, package manager or init system
 
 | Area | Initial choice | Responsibility |
 |---|---|---|
-| Base distribution | Debian stable | Packages, libraries and system foundation |
+| Base distribution | Debian 13 (Trixie) | Packages, libraries and system foundation |
 | Architecture | amd64 (x86_64) | Initial supported build target |
 | Kernel | Debian Linux kernel | Hardware, processes, memory and filesystems |
 | Init and services | systemd | Boot and service management |
@@ -75,11 +75,11 @@ The desktop configuration also includes named workspaces, keyboard shortcuts, no
 
 Veyra aims for a restrained desktop layout with a slim top panel, centered bottom dock, searchable application launcher, consistent appearance and motion settings, original Veyra icons, keyboard shortcuts, multiple workspaces, reduced-motion support and clear confirmations for power actions.
 
-The design is a work in progress. A configured feature should not be described as fully working until it has been built and tested in a live desktop session.
+The design is a work in progress. A configured feature should not be described as fully working until it has been built and tested in a live desktop session. The current ISO's kernel/initramfs was booted directly by QEMU; this confirms a graphical live session, not firmware-driven BIOS/UEFI bootloader startup or interactive acceptance.
 
 ## Performance philosophy
 
-The project is intended to work well on older laptops and desktops. An idle-memory target below 1 GiB is an aspiration, not a measured result or guarantee. Performance must be measured on identified hardware with a documented resolution, service set, startup state and memory-measurement method.
+The project is intended to work well on older laptops and desktops. An idle-memory target below 1 GiB remains an aspiration, not a guarantee. The current CI/QEMU baseline reported about 430 MiB guest RAM used and 3.0% guest CPU busy after two minutes idle, with desktop readiness around 130 seconds. These are virtualized CI measurements, not physical-hardware results. Future reports should state machine profile, resolution, service set, startup state and sampling window, and distinguish guest used/available memory from host QEMU RSS/CPU.
 
 Veyra will prefer a small number of purposeful background services, low-frequency status polling and established system components over unnecessary custom daemons.
 
@@ -99,9 +99,9 @@ The source is maintained in the [Veyra OS GitHub repository](https://github.com/
 - `scripts/` contains validation and image-build helpers.
 - `.github/workflows/` runs automated checks and cloud builds.
 
-The normal development checks include Rust formatting, Clippy, tests, workspace compilation, shell-script syntax checks, configuration validation and Debian package construction. The ISO workflow builds the Debian package, validates its declared runtime dependencies against Debian stable, then invokes live-build and publishes the ISO with checksum and build metadata if all stages succeed.
+The normal development checks include Rust formatting, Clippy, tests, workspace compilation, shell-script syntax checks, configuration validation and Debian package construction. The ISO workflow builds the Debian package, validates its declared runtime dependencies against Debian 13 Trixie, then invokes live-build and publishes the ISO with checksum and build metadata if all stages succeed.
 
-A successful package build does not prove that the complete desktop boots. A successful ISO build must still be followed by a virtual-machine boot test, then separate hardware testing.
+A successful package build does not prove that the complete desktop boots. The current ISO has passed a direct-kernel graphical QEMU smoke test; full BIOS/UEFI bootloader startup, feature-specific interactive testing and physical hardware validation remain separate gates.
 
 ## Safety and installation status
 
@@ -111,23 +111,22 @@ A future installer must have explicit user confirmation, clear disk identity inf
 
 ## Current limitations
 
-- A successfully generated and verified live ISO has not yet been established.
-- The desktop has not been confirmed to boot and run as a complete session in a virtual machine.
-- Panel, dock, launcher and compositor protocol behaviour still needs live-session testing.
-- Hardware indicators, power actions, login behaviour and shutdown need validation.
+- A live ISO was built and structurally verified; its kernel/initramfs booted directly in QEMU to a graphical session. Firmware-driven BIOS/UEFI bootloader paths remain unverified.
+- The QEMU session verified greetd, labwc, the Wayland/DRM session, Veyra panel and dock, Mako, a nonblank 1280×800 framebuffer and idle stability. Interactive usability and input workflows still need validation.
+- Hardware indicators, power actions on real devices, login behavior across firmware paths and shutdown need further validation.
 - No write-capable installer is available.
-- Idle RAM, boot time, disk footprint and responsiveness have not been measured on target hardware.
+- CI/QEMU measurements exist, but idle performance and responsiveness still need measurements on target hardware.
 - Wine/Bottles session lifecycle integration remains planned.
 - The project's release/versioning policy and license still need to be selected.
 
 ## Roadmap
 
-1. Complete package and live-image validation.
-2. Generate the first live ISO and verify its checksum and build metadata.
-3. Boot the image in a disposable virtual machine with no host disks or shared folders.
-4. Validate login, session startup, panel, dock, launcher, settings, notifications, workspaces, networking, audio and power actions.
-5. Measure memory use, startup time and responsiveness.
+1. Preserve the verified direct-kernel QEMU live-session baseline and keep Rust/package CI passing.
+2. Complete feature-specific interactive checks for launcher, settings persistence, workspaces, pinned-app activation, notifications and status actions.
+3. Test full ISO boot through BIOS and UEFI bootloaders in disposable virtual machines.
+4. Review visuals, keyboard navigation, scaling and accessibility at multiple resolutions.
+5. Measure startup, memory use and responsiveness on supported physical hardware, distinct from QEMU metrics.
 6. Improve the installer only after the live system is dependable; test all disk-writing behaviour in disposable virtual machines first.
-7. Run separate tests on supported physical hardware and document known limitations before any public release.
+7. Document limitations and complete release qualification before any public release.
 
 See [ROADMAP.md](ROADMAP.md), [ARCHITECTURE.md](ARCHITECTURE.md), [DESIGN.md](DESIGN.md) and [COMPATIBILITY.md](COMPATIBILITY.md) for the more detailed project plans.

@@ -39,12 +39,14 @@ Some users may need Windows programs that do not have Linux versions.
 
 ## Resource-conscious design
 
-Veyra targets older computers, including systems with 4 GB RAM.
+Veyra is intended to support older computers, but this document does not impose a fixed minimum RAM capacity, disk capacity, CPU model, core count, or CPU clock speed. The reference to 4 GB RAM is an example of a modest system, not a minimum requirement or a compatibility guarantee.
+
+Actual compatibility depends on the installed applications, workload, graphics support, and available resources. Systems with fewer resources may run more slowly or may not be suitable for heavier applications. Do not reject a computer solely because it falls below an undocumented RAM, storage, processor, or clock-speed threshold.
 
 - Keep Wine and Bottles optional so they do not increase the default installation footprint.
 - Avoid running multiple compatibility environments in the background.
 - Warn that browsers, IDEs, and Windows compatibility layers can use substantial memory.
-- Measure idle and real-world memory use on the project's minimum supported hardware before publishing performance claims.
+- Measure idle and real-world memory use on representative hardware before publishing performance claims.
 
 ## Acceptance tests
 

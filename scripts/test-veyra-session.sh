@@ -20,5 +20,7 @@ grep -qx 'wayland' "$output"
 grep -qx 'veyra' "$output"
 grep -qx 'Veyra' "$output"
 grep -qx -- '--test-argument' "$output"
+grep -Fq "grep -qw 'veyra.qemu_test=1' /proc/cmdline" "$repo_root/scripts/veyra-session"
+grep -Fxq '    export GSK_RENDERER=cairo' "$repo_root/scripts/veyra-session"
 
-echo "Veyra session wrapper environment and argument checks passed."
+echo "Veyra session environment, argument, and QEMU-only renderer checks passed."

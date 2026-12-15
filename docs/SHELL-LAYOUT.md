@@ -2,96 +2,97 @@
 
 ## Visual structure
 
-Veyra uses a slim top panel and a centered bottom dock. The visual language
-uses Veyra's own geometric brand mark and original icon family. Do not copy
-application logos or artwork from registered third-party applications.
+Veyra keeps a slim full-width top panel and centered bottom dock. Its design
+uses Veyra's own geometric mark, conservative opaque surfaces and shared
+per-user theme/accent tokens. Do not copy Apple logos, third-party application
+icons, wallpapers, sounds, fonts, or interface artwork.
 
-The top panel is intended to contain:
-- Veyra brand/menu entry on the left.
-- Workspace indicator and switching controls.
-- Clock and compact network, audio and battery indicators on the right.
+The top panel is composed as:
 
-The bottom dock is intended to contain:
-- User-pinned applications in a stable order.
-- Running applications not already pinned.
-- A small running indicator where enabled.
-- No magnification by default; optional magnification belongs in Appearance
-  & Motion settings and must respect Reduce Motion.
+- A keyboard-accessible Veyra menu with Applications, Settings, System Monitor,
+  Terminal, Files, and Lock Screen actions.
+- The active application's visible name when the optional foreign-toplevel
+  protocol reports one; otherwise a neutral Desktop label. This is not a global
+  application-menu bar.
+- A workspace selector for Home, Work, Study and Extra.
+- A centered local clock with a GTK calendar popover.
+- Network and audio controls, notification actions, and clickable battery and
+  system-resource summaries.
+
+The bottom dock contains stable user-pinned applications, running indicators,
+and a separate Applications/Launcher entry. Favourites can reference any
+installed desktop entry, use GIO to launch it, and update the running session
+when the pin file changes. The default style is compact, static and
+non-magnifying; an explicit compact/comfortable size preference is supported.
 
 ## Implemented foundation
 
-The `veyra-shell-core` crate defines panel sections, dock preferences and
-pure logic for merging pinned and running applications without duplicates.
-It has no GUI dependency, so the model can be tested independently.
+The `veyra-shell-core` crate contains dependency-free panel/dock state and
+validated dock-pin parsing. `veyra-shell` builds the GTK4 panel and dock and
+uses GTK Layer Shell through a small C ABI bridge. `veyra-appearance` shares
+and watches per-user theme, accent, clock, resource-visibility, dock-density
+and Reduce Motion preferences across Veyra GTK applications.
 
-## Initial graphical implementation
+- `veyra-panel` uses Wayland workspace events for availability/current state
+  and sends workspace activation requests from a short-lived background
+  connection. A second event monitor uses the existing wlroots
+  foreign-toplevel protocol to identify the active application. Both are
+  best-effort; labwc may not advertise or honor optional requests.
+- The clock's local date/time and GTK calendar are keyboard reachable. Users
+  can select locale, 24-hour or 12-hour clock formatting.
+- Network state is read from sysfs; audio state from `wpctl`; battery state
+  from power-supply sysfs; memory/load from `/proc`. Status commands/files are
+  sampled on a low-frequency background thread so the GTK event loop is not
+  blocked. Missing network/audio controls are disabled with a clear tooltip.
+- Network opens `nm-connection-editor`; audio opens `pavucontrol`; battery and
+  memory summaries open Veyra System Monitor. The notification popover uses
+  Mako's documented `makoctl dismiss --all` and `makoctl restore` commands.
+- Dock entries use GIO desktop-file IDs for discovery and launch, display
+  original glyph placeholders and expose their labels through GTK tooltips.
+  Existing-window activation is best effort; when unavailable, the dock falls
+  back to launching the application through GIO.
+- Settings changes are atomically saved under the user's Veyra config
+  directory. GTK processes watch that directory and update appearance; the
+  panel responds to clock/resource settings, the dock responds to density and
+  pin changes.
 
-The `veyra-shell` crate builds two separate GTK4 applications and contains
-Wayland event monitors:
+The optional WordCraft, GridCraft, DeckCraft, BlueJ and Brave desktop entries
+are discovered and can be pinned after installation. They remain outside the
+base live ISO to avoid imposing a large optional-app download and runtime
+footprint on every user.
 
-- `veyra-panel`: a top-anchored Wayland layer surface with a Veyra brand/menu
-  button, an active-workspace label, Home/Work/Study/Extra switch buttons,
-  Applications, Settings and System Monitor shortcuts, and a local clock refreshed every
-  30 seconds. It also shows best-effort network, audio and battery status.
-  Network status is read from sysfs, battery status from power-supply sysfs,
-  and audio status from `wpctl`; a missing device or command displays a
-  neutral unavailable label. Network and audio controls open the respective
-  desktop settings tools when installed. System status is refreshed every
-  five seconds; the resource summary reads `/proc/meminfo` and `/proc/loadavg`
-  at the same low frequency. Load is the kernel load average, not a CPU
-  percentage. Workspace snapshots arrive on protocol events, and the GTK
-  timer only drains the local channel rather than polling the compositor.
-- `veyra-dock`: a centered bottom layer surface with pinned Apps, Files,
-  Terminal and Settings launchers. It uses shell-core ordering logic and
-  original geometric glyphs rather than copied application art. It listens
-  for `ext-foreign-toplevel-list-v1` window events and marks supported pinned
-  applications with a small running dot. Clicking a marked entry asks labwc
-  to activate the matching window through
-  `zwlr_foreign_toplevel_manager_v1`; if no matching window or protocol is
-  available, it falls back to launching the application. Activation remains
-  best-effort because the compositor can decline the request.
+## Theme and compositor boundaries
 
+The shared GTK theme supports light/dark preference, follows the startup GTK
+theme choice for System mode, and uses Veyra blue, teal, violet or amber
+accents. The panel and dock use a consistent palette and opaque surfaces. Reduce Motion disables the optional short hover transition;
+no continuous animation, blur, transparency or default dock magnification is
+used.
 
-- `veyra-monitor`: a GTK4 system monitor that samples CPU every two seconds,
-  reports RAM use, one-minute load average, uptime and process count, and lists
-  the eight visible processes with the highest resident-memory use. The list
-  refreshes with the system metrics. Suspend, restart and shutdown actions
-  require explicit confirmation and rely on systemd/logind policy permissions.
-  The monitor has not yet been validated on physical hardware.
+labwc remains the compositor. The current settings UI does not claim to manage
+server-side decoration radius/shadows, wallpapers or global application menus:
+those controls must be mapped to a tested Debian Trixie labwc capability and
+verified in a running session before they are offered.
 
+## Resource and accessibility policy
 
-Workspace discovery and switching use the standard `ext-workspace-v1`
-protocol. The panel requests activation by workspace name from a short-lived
-Wayland connection, and the request runs on a background thread so it does
-not block GTK's UI thread. A compositor is not required to honor an activation
-request. The panel still needs live-session testing with the selected labwc
-build.
+- Do not add always-running animation loops or frequent filesystem/process
+  polling. System sampling is low-frequency and off the GTK event thread;
+  Wayland workspace/window updates are event-driven.
+- Panel menu, calendar, workspace selector, status actions and dock buttons
+  use GTK keyboard focus and tooltips. Full keyboard-only and screen-reader
+  review remains an acceptance test.
+- QEMU CI records guest RAM/CPU after a two-minute settle period and host QEMU
+  RSS/CPU separately. These automated numbers are not physical-laptop
+  measurements.
 
-A small C bridge calls GTK4 Layer Shell because that library exposes the
-Wayland-specific surface setup through its C ABI. Rust owns the GTK widgets,
-launch behavior and desktop policy. The panel reserves a 38-pixel exclusive
-zone; the dock does not reserve screen space. Both are configured before the
-windows are presented.
+## Remaining acceptance gates
 
-The labwc autostart file starts Mako, the panel and dock when each executable
-is installed. Missing executables are skipped, so the session remains usable
-while packaging is unfinished.
-
-## Remaining integration work
-
-Network, audio and battery indicators are initial best-effort implementations
-and still need live hardware validation. Arbitrary running-application entries,
-drag-and-drop, auto-hide and visual testing are still outstanding.
-Workspace discovery, activation and existing-window activation need live
-labwc session validation. Verify that the selected Debian labwc build
-advertises the optional protocols before relying on them.
-
-## Performance rules
-
-The panel and dock should not poll system status continuously. Use event-driven
-updates where available and low-frequency refresh only where necessary. The
-running-window and workspace monitors receive Wayland protocol events on
-dedicated threads; GTK timers only drain local message channels to apply UI
-updates, not to poll the compositor.
-
-Avoid continuous animation loops, large blur effects and default magnification.
+Rust formatting, Clippy, tests, Debian package construction and a direct-kernel
+live-session graphical QEMU run passed in CI runs 49164813905 and 49164813915.
+The QEMU run verified panel/dock startup and a nonblank frame. Separate review
+must still test low and common resolutions, contrast, scaling, keyboard-only
+navigation, actual network/audio settings launches, Mako actions, pinned-app
+activation and session logout. Full BIOS/UEFI boot and physical hardware remain
+separate acceptance gates; the direct-kernel test does not verify firmware-
+driven bootloader startup.

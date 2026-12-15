@@ -20,4 +20,12 @@ export XDG_SESSION_TYPE=wayland
 export XDG_SESSION_DESKTOP=veyra
 export XDG_CURRENT_DESKTOP=Veyra
 
+# GTK4's default GL renderer crashes in Mesa llvmpipe under this project's
+# QEMU TCG virtual GPU; use GTK's supported Cairo renderer only in the explicit
+# graphical smoke-test VM. Native live and installed sessions keep GTK's
+# normal renderer selection.
+if grep -qw 'veyra.qemu_test=1' /proc/cmdline 2>/dev/null; then
+    export GSK_RENDERER=cairo
+fi
+
 exec labwc "$@"

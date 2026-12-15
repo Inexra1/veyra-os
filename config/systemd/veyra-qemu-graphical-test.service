@@ -1,0 +1,15 @@
+[Unit]
+Description=Veyra QEMU graphical-session readiness and resource test
+ConditionKernelCommandLine=veyra.qemu_test=1
+After=greetd.service
+
+[Service]
+# Do not make graphical.target wait for the long readiness/settle report. The
+# reporter checks that target after it has finished activating.
+Type=simple
+ExecStart=/usr/local/sbin/veyra-qemu-graphical-test
+StandardOutput=null
+StandardError=null
+
+[Install]
+WantedBy=graphical.target

@@ -8,6 +8,7 @@ description = "Graphical appearance and motion settings for Veyra OS"
 
 [dependencies]
 gtk = { package = "gtk4", version = "0.9" }
-toml = "0.8"
+veyra-appearance = { path = "../veyra-appearance" }
+veyra-launcher-core = { path = "../veyra-launcher-core" }
 veyra-settings-core = { path = "../veyra-settings-core" }
 veyra-shell-core = { path = "../veyra-shell-core" }

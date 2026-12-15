@@ -1,38 +1,51 @@
-# Veyra application launcher
+# Veyra launcher
 
-The launcher is a native GTK4 graphical application backed by the Rust
-application catalog and its small GLib/GIO C bridge.
+The launcher is a separate GTK4 window opened by the panel menu or the dock's
+Applications button. It shows installed applications discovered through GIO
+and the current user's XDG desktop-entry directories; it does not depend on a
+fixed third-party app set.
 
-## Current implementation
+- Search filters application names and desktop-entry identifiers as you type.
+- Up/Down select the previous/next result, Enter launches the selection, and
+  Escape clears the search or closes the launcher. GTK's normal focus and
+  activation behavior keeps the list usable with a pointer or screen reader.
+- Display names prefer the desktop-file `Name`, then the application name,
+  then the desktop ID. A pinned alias is resolved only to an installed GIO
+  application.
+- Dock pins live at `$XDG_CONFIG_HOME/veyra/dock.conf` or
+  `~/.config/veyra/dock.conf`. Each non-comment line is
+  `desktop-file-id|display-label`, matching the shipped
+  [`config/dock/default.conf`](../config/dock/default.conf). IDs are validated;
+  duplicate, malformed, and non-installed entries are ignored. The running
+  dock watches this file and updates its pins without a logout.
+- The supported way to pin an app is **Veyra Settings → Dock favourites**.
+  The text file can also be edited manually; installed desktop-file IDs are
+  the basenames of entries under `/usr/share/applications` and the user's
+  XDG application directory.
+- Opening an already-running app is best-effort. The shell uses the
+  foreign-toplevel protocol's activation request when the compositor supports
+  it. Otherwise, it asks GIO to launch the app. Reuse/reveal behavior remains
+  application- and compositor-dependent.
 
-- Opens a searchable graphical application list.
-- Discovers visible desktop applications through the desktop application
-  database rather than maintaining a hard-coded list.
-- Supports case-insensitive multi-word search.
-- Activates a row to launch its exact desktop application ID.
-- Provides a manual refresh control to rescan installed applications after software changes.
-- Shows a clear empty state when a search has no matches.
-- Uses a simple Veyra geometric placeholder mark instead of copying existing
-  application logos, icons, or registered app artwork.
+## Optional official application packages
 
-## Design and identity
+The minimal live ISO does not bundle large vendor applications. Users may
+install a pinned release bundle containing WordCraft, GridCraft, DeckCraft,
+BlueJ and Brave by following [`OPTIONAL-APPLICATIONS.md`](OPTIONAL-APPLICATIONS.md).
+The preparation helper checks the reviewed release identity, package size and
+SHA-256, then verifies Debian package name, version and architecture. Installation
+requires explicit confirmation and uses Debian Trixie APT for runtime
+dependencies and `default-jdk`.
 
-Veyra's own icon family will be designed as original geometric symbols with a
-consistent grid, stroke weight, corner language, and palette. The launcher
-must not bundle third-party application logos or reuse recognizable artwork
-from existing registered applications. App names may still be displayed as
-plain text so users can identify software they installed.
+After installation, normal GIO/XDG discovery makes the vendor desktop entries
+available to the launcher and dock. BlueJ supplies a bundled JDK for its own
+runtime; the optional Debian default JDK is available to ordinary development
+tools. Vendor apps remain optional and do not become background services.
 
-## Build requirements
+## Limitations and verification
 
-The launcher uses GTK4 and the existing veyra-launcher-core crate. On Debian,
-the development environment needs the GTK4 development package and pkg-config
-in addition to the GLib/GIO development dependencies.
-
-## Not implemented yet
-
-This is an initial window prototype, not a finished shell component. Favorites,
-categories, original finished icon artwork, keyboard navigation polish,
-automatic catalog-change notifications, accessibility review, packaging,
-and testing in a real labwc Wayland session remain future work. The prototype has not yet been
-measured for RAM or startup time on the target low-end laptop.
+Catalog discovery is based on installed desktop entries; it does not index
+AppImages or arbitrary executable files. Labels, focus and arrow-key behavior
+are covered by core tests, but keyboard-only and screen-reader accessibility
+requires live-session review. The launcher and dock are not considered
+verified until branch CI builds them and a graphical session is inspected.

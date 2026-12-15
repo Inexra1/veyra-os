@@ -12,12 +12,12 @@ sh packaging/build-deb.sh
 
 The script builds the Rust workspace in release mode and creates `target/veyra-desktop_<version>_<architecture>.deb`.
 
-It stages binaries, desktop entries, the Veyra session wrapper, labwc configuration templates and documentation. It does not install the package, change the active login manager, edit user accounts, partition disks, or build a bootable ISO.
+It stages binaries, desktop entries, the Veyra session wrapper, labwc configuration templates and documentation. The pinned DeckCraft `ATTRIBUTION.md` is included under `/usr/share/doc/deckcraft/` and checked against the exact upstream revision and SHA-256 recorded in `third-party-apps.json`, so the live ISO carries it even though the optional productivity applications are not installed by default. It does not install the package, change the active login manager, edit user accounts, partition disks, or build a bootable ISO.
 
 ## Important boundaries
 
 - The package is an application-layer prototype, not a complete OS installer.
-- Runtime dependency names and package availability must be checked against the selected Debian stable release before publishing.
+- Runtime dependency names and package availability must be checked against Debian 13 (Trixie) before publishing.
 - greetd examples are shipped as reference templates only; the package does not overwrite `/etc/greetd/config.toml`.
 - labwc configuration is installed under `/etc/xdg/labwc` as system defaults. User configuration may override it.
 - No post-install or pre-removal script changes login, power, or user settings.

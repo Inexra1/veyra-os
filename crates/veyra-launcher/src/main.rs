@@ -1,17 +1,25 @@
 use gtk::prelude::*;
 use gtk::{
-    gdk, Application, ApplicationWindow, Box as GtkBox, Button, Entry, Label, ListBox, ListBoxRow,
-    Orientation, ScrolledWindow,
+    gdk, Application, ApplicationWindow, Box as GtkBox, Button, Entry, EventControllerKey, Label,
+    ListBox, ListBoxRow, Orientation, ScrolledWindow,
 };
+use std::cell::Cell;
 use std::cell::RefCell;
 use std::rc::Rc;
-use veyra_launcher_core::{search_apps, AppCatalog};
+use veyra_appearance::watch_settings;
+use veyra_launcher_core::{adjacent_selection_index, search_apps, AppCatalog, SelectionDirection};
 
 const APP_ID: &str = "org.veyra.Launcher";
 
 fn main() {
     let application = Application::builder().application_id(APP_ID).build();
-    application.connect_activate(build_window);
+    let appearance_watched = Cell::new(false);
+    application.connect_activate(move |application| {
+        if !appearance_watched.replace(true) {
+            watch_settings(application, |_| {});
+        }
+        build_window(application);
+    });
     application.run();
 }
 
@@ -50,6 +58,9 @@ fn build_window(application: &Application) {
         .placeholder_text("Search applications")
         .hexpand(true)
         .build();
+    search.set_tooltip_text(Some(
+        "Type to search. Use Up and Down to choose, Enter to launch, and Escape to clear or close.",
+    ));
     search.set_icon_from_icon_name(
         gtk::EntryIconPosition::Primary,
         Some("system-search-symbolic"),
@@ -96,13 +107,44 @@ fn build_window(application: &Application) {
 
     let catalog_for_launch = Rc::clone(&catalog);
     list.connect_row_activated(move |_, row| {
-        let row_name = row.widget_name();
-        if let Some(id) = row_name.strip_prefix("app:") {
-            if !catalog_for_launch.borrow().launch(id) {
-                eprintln!("Veyra Launcher: could not launch {id}");
-            }
-        }
+        launch_row(&catalog_for_launch.borrow(), row);
     });
+
+    let key_controller = EventControllerKey::new();
+    key_controller.set_propagation_phase(gtk::PropagationPhase::Capture);
+    let list_for_keys = list.clone();
+    let search_for_keys = search.clone();
+    let window_for_keys = window.clone();
+    let catalog_for_keys = Rc::clone(&catalog);
+    key_controller.connect_key_pressed(move |_, key, _, _| match key {
+        gdk::Key::Down => {
+            move_list_selection(&list_for_keys, SelectionDirection::Next);
+            gtk::glib::Propagation::Stop
+        }
+        gdk::Key::Up => {
+            move_list_selection(&list_for_keys, SelectionDirection::Previous);
+            gtk::glib::Propagation::Stop
+        }
+        gdk::Key::Return | gdk::Key::KP_Enter => {
+            if let Some(row) = list_for_keys
+                .selected_row()
+                .or_else(|| list_for_keys.row_at_index(0))
+            {
+                launch_row(&catalog_for_keys.borrow(), &row);
+            }
+            gtk::glib::Propagation::Stop
+        }
+        gdk::Key::Escape => {
+            if search_for_keys.text().is_empty() {
+                window_for_keys.close();
+            } else {
+                search_for_keys.set_text("");
+            }
+            gtk::glib::Propagation::Stop
+        }
+        _ => gtk::glib::Propagation::Proceed,
+    });
+    search.add_controller(key_controller);
 
     populate_list(&list, &catalog.borrow(), "", &empty_state);
     window.set_child(Some(&content));
@@ -123,6 +165,36 @@ fn build_window(application: &Application) {
     }
 
     window.present();
+    search.grab_focus();
+}
+
+fn launch_row(catalog: &AppCatalog, row: &ListBoxRow) {
+    let row_name = row.widget_name();
+    if let Some(id) = row_name.strip_prefix("app:") {
+        if !catalog.launch(id) {
+            eprintln!("Veyra Launcher: could not launch {id}");
+        }
+    }
+}
+
+fn move_list_selection(list: &ListBox, direction: SelectionDirection) {
+    let mut result_count = 0;
+    let mut child = list.first_child();
+    while let Some(row) = child {
+        result_count += 1;
+        child = row.next_sibling();
+    }
+
+    let current_index = list
+        .selected_row()
+        .and_then(|row| usize::try_from(row.index()).ok());
+    if let Some(next_index) = adjacent_selection_index(current_index, result_count, direction) {
+        if let Ok(next_index) = i32::try_from(next_index) {
+            if let Some(row) = list.row_at_index(next_index) {
+                list.select_row(Some(&row));
+            }
+        }
+    }
 }
 
 fn populate_list(list: &ListBox, catalog: &AppCatalog, query: &str, empty_state: &Label) {

@@ -4,7 +4,9 @@ use gtk::{
     ScrolledWindow,
 };
 use serde_json::Value;
+use std::cell::Cell;
 use std::process::Command;
+use veyra_appearance::watch_settings;
 
 const APP_ID: &str = "org.veyra.Installer";
 
@@ -404,7 +406,13 @@ fn boot_mode() -> &'static str {
 
 fn main() {
     let app = Application::builder().application_id(APP_ID).build();
-    app.connect_activate(build_window);
+    let appearance_watched = Cell::new(false);
+    app.connect_activate(move |application| {
+        if !appearance_watched.replace(true) {
+            watch_settings(application, |_| {});
+        }
+        build_window(application);
+    });
     app.run();
 }
 
@@ -423,6 +431,7 @@ fn build_window(app: &Application) {
 
     let title = Label::new(Some("Prepare to install Veyra"));
     title.add_css_class("title-1");
+    title.add_css_class("veyra-accent");
     title.set_halign(gtk::Align::Start);
     page.append(&title);
 

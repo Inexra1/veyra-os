@@ -48,6 +48,11 @@ install -m 0644 README.md "$STAGE/usr/share/doc/veyra-desktop/README.md"
 install -m 0644 docs/SHELL-LAYOUT.md "$STAGE/usr/share/doc/veyra-desktop/SHELL-LAYOUT.md"
 install -m 0644 docs/VEYRA-DOCTOR.md "$STAGE/usr/share/doc/veyra-desktop/VEYRA-DOCTOR.md"
 install -m 0644 docs/PROJECT_OVERVIEW.md "$STAGE/usr/share/doc/veyra-desktop/PROJECT_OVERVIEW.md"
+install -m 0644 packaging/third-party-apps.json "$STAGE/usr/share/doc/veyra-desktop/third-party-apps.json"
+VEYRA_SUPPLEMENTAL_DOCS_DESTDIR="$STAGE" \
+    sh scripts/install-third-party-app-docs.sh \
+    packaging/third-party-apps.json packaging/third-party-docs \
+    scripts/check-third-party-app-manifest.py
 
 cat > "$STAGE/DEBIAN/control" <<EOF
 Package: veyra-desktop

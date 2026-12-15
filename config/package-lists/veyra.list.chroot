@@ -25,7 +25,7 @@ wireplumber
 pavucontrol
 
 # Explicit hardware firmware packages. Automatic firmware discovery is disabled
-# because Ubuntu live-build 3.0~a57 requests a non-existent suite-root Contents index.
+# to keep the firmware set explicit across live-build versions.
 firmware-linux
 firmware-iwlwifi
 firmware-realtek
@@ -41,6 +41,9 @@ fonts-dejavu-core
 fonts-noto-core
 xdg-user-dirs
 
+# Process inspection for Veyra Doctor and the QEMU graphical-session smoke test
+procps
+
 # Storage inventory for installer preflight
 util-linux
 
@@ -48,4 +51,7 @@ util-linux
 live-boot
 live-config
 live-config-systemd
+# live-config's user-setup backend is a Recommends; install explicitly because
+# live-build disables APT recommendations and greetd needs the live account.
+user-setup
 systemd-sysv

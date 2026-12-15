@@ -2,6 +2,22 @@
 
 This roadmap describes intended work, not completed features. Items are complete only after code, documentation and relevant tests are committed.
 
+## Verified baseline (active development branch)
+
+- Verified product/source revision: `a463a7d` on `arena/01dac408-veyra-os`; subsequent recorded baseline changes update verification records. The current working tree contains newer Monitor implementation and QEMU harness edits that have not been validated; this baseline evidence does not cover them.
+- Rust/package tests, Clippy, formatting and optional-application integration passed: [run 49164813905](https://github.com/Inexra1/veyra-os/actions/runs/49164813905).
+- Live ISO build, structural verification and graphical direct-kernel QEMU test passed: [run 49164813915](https://github.com/Inexra1/veyra-os/actions/runs/49164813915).
+- ISO: `live-image-amd64.hybrid.iso`, 676,331,520 bytes; SHA-256 `5c6c31efedfe9ecc6db0fe1c3563fc9b95b0d24e41f3bc0dad97df9c0392112e`.
+- QEMU verified the live user, greetd, labwc, Wayland/DRM session identity, Veyra panel and dock, Mako, nonblank 1280×800 framebuffer (83 sampled colors), two-minute idle stability and no desktop-related segfaults. The kernel/initramfs was booted directly, so firmware-driven BIOS/UEFI bootloader startup is not verified.
+- Guest baseline after idle: 4,015,376 kB total and 3,575,032 kB available (440,344 kB used, about 430 MiB); CPU busy 3.0% over 5 seconds. Host QEMU peak RSS was 2,385,680 kB and peak CPU 394.4% of one logical CPU. Startup readiness was 130 seconds. These are CI/QEMU values, not physical hardware measurements. The TCG profile cannot enforce a requested CPU frequency or emulate physical DDR3L timings.
+
+## Current Monitor candidate validation (uncommitted changes at `40b6358`)
+
+- **Passed:** Python compilation of the new Monitor QEMU harness; shell syntax checks; `git diff --check`; package/live-build/labwc/greetd/shell/session/image-manifest checks; Python extractor tests (4 passed). These checks do not compile or execute Monitor.
+- **Blocked:** `cargo fmt --all -- --check` could not start because `cargo` is absent. `rustc`, `rustfmt`, `rustup`, `qemu-system-x86_64`, `qemu-img`, `xorriso` and `tesseract` are absent as well. Clippy, Rust tests/build, Debian package and optional-app integration, ISO build/verification and graphical QEMU acceptance were not run. Local VM/container runtimes are absent; authenticated `gh codespace create` was rejected with `you cannot create codespaces with that repository`, and no Codespace is available.
+- **No evidence produced:** No interactive screenshots/OCR, Monitor lifecycle or desktop verification, or guest/Monitor resource and latency measurements. The baseline CI results above do not validate this working tree.
+- **Next:** Run the exact dirty working tree in a disposable Ubuntu 24.04 VM with stable Rust, GTK build dependencies, QEMU, xorriso and Tesseract as specified by the repository workflows; preserve the files and keep them uncommitted until all required checks pass.
+
 ## Milestone 0 — Repository foundation
 
 - [x] Establish the Rust workspace
@@ -20,14 +36,14 @@ This roadmap describes intended work, not completed features. Items are complete
 ## Milestone 2 — Wayland session prototype
 
 - [x] Draft base and recommended Debian package manifests
-- [ ] Verify package availability and dependencies on the selected Debian release
+- [x] Verify package availability and dependencies on Debian 13 Trixie in CI
 - [x] Add an initial labwc configuration (keyboard shortcuts, menu and session environment)
 - [x] Draft password-based and optional automatic greetd login configurations
 - [x] Add a Veyra session startup wrapper and CI smoke test
-- [ ] Verify greetd session startup and shutdown
-- [ ] Test panel/dock layer placement, Mako, Foot and PCManFM integration
+- [x] Verify live greetd session startup and graphical shell startup in direct-kernel QEMU (shutdown paths still require broader acceptance)
+- [x] Test panel/dock, Mako and base live-session integration in QEMU; full interactive workflows for Foot/PCManFM remain pending
 - [ ] Verify panel exclusive-zone behavior with maximized windows and multiple monitors
-- [ ] Record idle RAM and boot measurements
+- [x] Record CI/QEMU idle RAM, CPU, host QEMU usage and session startup measurements (physical hardware measurements remain pending)
 
 ## Milestone 3 — Veyra desktop applications
 
@@ -48,6 +64,7 @@ This roadmap describes intended work, not completed features. Items are complete
 - [x] Add read-only `veyra-doctor` checks for session identity, Wayland socket and required components
 - [x] Add and package a compact Veyra Mako notification theme
 - [x] Add a lightweight GTK4 system monitor with CPU sampling, memory and swap usage, load average, uptime, process count and a top-eight resident-memory process view
+- [ ] Complete Monitor background-sampling/UI changes, four-way process sorting, and interactive live-QEMU acceptance. Earlier baseline filter/sort source tests passed in run 49164813905, but that run does not cover the current uncommitted changes; formatting, Clippy, workspace tests/build, package/ISO validation, graphical interaction, and resource measurements remain pending.
 - [x] Add confirmation-gated suspend, restart and shutdown controls (requires systemd/logind policy permission)
 - [ ] Evaluate GTK4/Relm4 dependency and memory costs on target hardware
 - [ ] Implement and test the Subtle motion defaults and optional visual effects
@@ -68,8 +85,8 @@ This roadmap describes intended work, not completed features. Items are complete
 - [x] Configure the live image to start Veyra through greetd as the live user
 - [x] Add a manual GitHub Actions cloud ISO build workflow with checksum and artifact upload
 - [x] Attach ISO version, architecture, byte size, SHA-256 and source-commit metadata to cloud build artifacts
-- [ ] Produce and verify a reproducible live ISO
-- [ ] Test the image in a virtual machine
+- [x] Produce and structurally verify a live ISO; checksum and artifact metadata are recorded (byte-for-byte reproducibility remains to be established)
+- [x] Test graphical live session in QEMU by direct kernel/initramfs boot (firmware bootloader paths remain pending)
 - [ ] Test on supported physical hardware
 - [ ] Publish checksums and installation documentation
 

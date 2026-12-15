@@ -2,6 +2,33 @@ name: Build Veyra live ISO
 
 on:
   workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/build-live-iso.yml"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "crates/**"
+      - "config/package-lists/**"
+      - "config/packages/**"
+      - "config/archives/**"
+      - "config/hooks/**"
+      - "config/greetd/**"
+      - "config/labwc/**"
+      - "config/mako/**"
+      - "config/dock/**"
+      - "config/systemd/**"
+      - "data/**"
+      - "packaging/**"
+      - "scripts/veyra-session"
+      - "scripts/build-live-image.sh"
+      - "scripts/run-with-github-diagnostics.sh"
+      - "scripts/check-live-build-config.sh"
+      - "scripts/verify-live-image.sh"
+      - "scripts/test-live-kernel-boot.sh"
+      - "scripts/test-veyra-monitor-qemu.py"
+      - "scripts/veyra-qemu-graphical-test"
+      - "scripts/write-image-manifest.sh"
   push:
     branches: [main]
     paths:
@@ -10,19 +37,29 @@ on:
       - "Cargo.lock"
       - "crates/**"
       - "config/package-lists/**"
+      - "config/packages/**"
       - "config/archives/**"
       - "config/hooks/**"
       - "config/greetd/**"
+      - "config/labwc/**"
+      - "config/mako/**"
+      - "config/dock/**"
+      - "config/systemd/**"
       - "data/**"
       - "packaging/**"
+      - "scripts/veyra-session"
       - "scripts/build-live-image.sh"
+      - "scripts/run-with-github-diagnostics.sh"
       - "scripts/check-live-build-config.sh"
+      - "scripts/verify-live-image.sh"
+      - "scripts/test-live-kernel-boot.sh"
+      - "scripts/test-veyra-monitor-qemu.py"
+      - "scripts/veyra-qemu-graphical-test"
       - "scripts/write-image-manifest.sh"
 
 permissions:
   contents: read
 
-# Keep only the newest image build for a branch; image builds are expensive.
 concurrency:
   group: veyra-live-iso-${{ github.ref }}
   cancel-in-progress: true
@@ -30,19 +67,21 @@ concurrency:
 jobs:
   build-iso:
     name: Build Debian live image (amd64)
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
-      - name: Install build dependencies
+      - name: Install host build and verification dependencies
         run: |
           sudo apt-get update
           sudo apt-get install --yes \
-            build-essential gcc pkg-config dpkg-dev live-build debootstrap debian-archive-keyring gnupg \
-            squashfs-tools xorriso isolinux syslinux-common grub-pc-bin \
-            grub-efi-amd64-bin mtools dosfstools \
+            build-essential gcc pkg-config dpkg-dev tesseract-ocr \
+            squashfs-tools xorriso qemu-system-x86 qemu-utils \
             libglib2.0-dev libgtk-4-dev libwayland-dev wayland-protocols \
             meson ninja-build
 
@@ -62,47 +101,193 @@ jobs:
           rustup default stable
 
       - name: Build Veyra Debian application package
-        run: sh packaging/build-deb.sh
-
-      - name: Validate Debian runtime packages and Veyra package dependencies
-        run: |
-          set -eu
-          package=$(find target -maxdepth 1 -name 'veyra-desktop_*.deb' -print -quit)
-          test -n "$package"
-          docker run --rm \
-            --volume "$GITHUB_WORKSPACE/config/package-lists/veyra.list.chroot:/tmp/veyra.list.chroot:ro" \
-            --volume "$GITHUB_WORKSPACE/config/archives/veyra-init.pref.chroot:/tmp/veyra-init.pref.chroot:ro" \
-            --volume "$GITHUB_WORKSPACE/$package:/tmp/veyra.deb:ro" \
-            debian:stable-slim sh -ec '
-              apt-get update
-              install -D -m 0644 /tmp/veyra-init.pref.chroot /etc/apt/preferences.d/veyra-init
-              awk "!/^[[:space:]]*#/ && NF { print }" /tmp/veyra.list.chroot \
-                | xargs apt-get install --yes --no-install-recommends /tmp/veyra.deb linux-image-amd64
-            '
+        run: bash scripts/run-with-github-diagnostics.sh package sh packaging/build-deb.sh
 
       - name: Validate live-build configuration policy
         run: |
-          set -eu
+          sh -n scripts/verify-live-image.sh
           sh scripts/check-live-build-config.sh
-          grep -Fq -- '--apt-indices false' scripts/build-live-image.sh
 
-      - name: Build live ISO
-        run: sudo sh scripts/build-live-image.sh
+      - name: Validate Debian runtime packages and build the ISO in Trixie
+        run: |
+          set -euo pipefail
+          docker run --rm --privileged \
+            --volume "$GITHUB_WORKSPACE:/work" \
+            --workdir /work \
+            --env DEBIAN_FRONTEND=noninteractive \
+            debian:trixie-slim sh -ec '
+              sed -i "s/^Components:.*/Components: main contrib non-free-firmware/" /etc/apt/sources.list.d/debian.sources
+              apt-get update --error-on=any
+              install -m 0644 config/archives/veyra-init.pref.chroot /etc/apt/preferences.d/veyra-init
+              apt-get -s install --no-install-recommends ./target/veyra-desktop_*.deb linux-image-amd64 \
+                $(grep -Ev "[[:space:]]*(#|$)" config/package-lists/veyra.list.chroot)
+              apt-get install --yes live-build debootstrap debian-archive-keyring ca-certificates \
+                gnupg squashfs-tools xorriso isolinux syslinux-common grub-pc-bin \
+                grub-efi-amd64-bin mtools dosfstools
+              sh scripts/build-live-image.sh
+            ' 2>&1 | tee "$RUNNER_TEMP/live-build.log"
+        shell: bash
+
+      - name: Return live-build outputs to the runner
+        run: sudo chown -R "$(id -u):$(id -g)" target/live-build
+
+      - name: Verify ISO boot entries and embedded Veyra payload
+        run: |
+          set -euo pipefail
+          iso=$(find target/live-build -maxdepth 1 -type f -name '*.iso' -size +0c -print -quit)
+          test -n "$iso"
+          sh scripts/verify-live-image.sh "$iso" 2>&1 | tee "$RUNNER_TEMP/iso-verification.log"
+        shell: bash
+
+      - name: Verify the graphical session in QEMU
+        run: |
+          set -euo pipefail
+          iso=$(find target/live-build -maxdepth 1 -type f -name '*.iso' -size +0c -print -quit)
+          test -n "$iso"
+          sh scripts/test-live-kernel-boot.sh "$iso" target/live-build/qemu-session \
+            2>&1 | tee "$RUNNER_TEMP/qemu-session.log"
+          test -s target/live-build/qemu-session/VEYRA-QEMU-host-system-metrics.txt
+          cat target/live-build/qemu-session/VEYRA-QEMU-host-system-metrics.txt \
+            | tee -a "$RUNNER_TEMP/qemu-session.log"
+          python3 - "$RUNNER_TEMP/qemu-session.log" <<'PY' > "$RUNNER_TEMP/qemu-summary.txt"
+          from pathlib import Path
+          import re
+          import sys
+
+          text = Path(sys.argv[1]).read_text(errors="replace")
+          patterns = re.compile(
+              r"QEMU profile|QEMU note|QEMU CPU model|QEMU_graphical_session_startup_seconds|"
+              r"Captured Veyra QEMU framebuffer|VEYRA_GRAPHICAL_CHECK_|VEYRA_MONITOR_|"
+              r"VEYRA_GRAPHICAL_SESSION_RESULT=|Guest_RAM_|Guest_CPU_|Guest_process_|"
+              r"QEMU_peak_host_|Host_RAM_|Host_CPU_",
+              re.IGNORECASE,
+          )
+          for line in text.splitlines():
+              if patterns.search(line):
+                  print(line)
+          PY
+          {
+            echo '### QEMU graphical-session verification and resource measurements'
+            cat "$RUNNER_TEMP/qemu-summary.txt"
+          } >> "$GITHUB_STEP_SUMMARY"
+          qemu_notice=$(tr '\r\n' '  ' < "$RUNNER_TEMP/qemu-summary.txt" | cut -c1-3000)
+          qemu_notice=${qemu_notice//%/%25}
+          qemu_notice=${qemu_notice//$'\r'/%0D}
+          qemu_notice=${qemu_notice//$'\n'/%0A}
+          echo "::notice title=Verified QEMU desktop and measurements::$qemu_notice"
+        shell: bash
 
       - name: Verify ISO output and create build metadata
         run: |
-          set -eu
-          # live-build runs as root; return ownership so later artifact steps can read/write safely.
-          sudo chown -R "$(id -u):$(id -g)" target/live-build
+          set -euo pipefail
           iso=$(find target/live-build -maxdepth 1 -type f -name '*.iso' -size +0c -print -quit)
           test -n "$iso"
           test -s "$iso"
-          sha256sum "$iso" > target/live-build/SHA256SUMS
+          (
+            cd target/live-build
+            sha256sum "$(basename "$iso")" > SHA256SUMS
+            sha256sum -c SHA256SUMS
+          )
           sh scripts/write-image-manifest.sh "$iso" target/live-build/BUILD-INFO.txt
           cat target/live-build/SHA256SUMS
           cat target/live-build/BUILD-INFO.txt
+          iso_name=$(basename "$iso")
+          iso_size=$(stat -c '%s' "$iso")
+          iso_sha256=$(awk 'NR == 1 { print $1 }' target/live-build/SHA256SUMS)
+          {
+            echo '### Verified ISO artifact'
+            printf -- '- Filename: `%s`\n' "$iso_name"
+            printf -- '- Size: %s bytes\n' "$iso_size"
+            printf -- '- SHA-256: `%s`\n' "$iso_sha256"
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "::notice title=Verified ISO metadata::filename=$iso_name size_bytes=$iso_size sha256=$iso_sha256"
+        shell: bash
 
-      - name: Upload ISO artifact
+      - name: Report ISO or graphical-session failure context
+        if: failure()
+        run: |
+          python3 - "$RUNNER_TEMP" target/live-build/qemu-session <<'PY' > "$RUNNER_TEMP/failure-summary.txt"
+          from pathlib import Path
+          import re
+          import sys
+
+          runner_temp, qemu_dir = map(Path, sys.argv[1:])
+          ansi = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
+          controls = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
+          relevant = re.compile(
+              r"VEYRA_GRAPHICAL|VEYRA_MONITOR|Guest_|DESKTOP_PROCESS_STATE|stability_observation|"
+              r"LIVE_USER|uid=|greetd|labwc|veyra|mako|session-|segfault|core dumped|"
+              r"killed process|oom-kill|wayland|failed|error|start-limit-hit",
+              re.IGNORECASE,
+          )
+
+          serial = qemu_dir / "VEYRA-QEMU-serial.log"
+          if serial.is_file():
+              lines = controls.sub("", ansi.sub("", serial.read_text(errors="replace"))).splitlines()
+              selected = [line for line in lines if relevant.search(line)]
+              print("--- Guest readiness, idle stability and relevant journal evidence ---")
+              print("\n".join(selected[-100:]))
+
+          qemu_log = runner_temp / "qemu-session.log"
+          if qemu_log.is_file():
+              lines = controls.sub("", ansi.sub("", qemu_log.read_text(errors="replace"))).splitlines()
+              qemu_relevant = re.compile(
+                  r"QEMU profile|QEMU note|QEMU requested|Started QEMU|graphical_session_startup|"
+                  r"Framebuffer evidence|FRAMEBUFFER_ASCII|QEMU framebuffer|Captured Veyra|"
+                  r"Guest reported|Timed out|without passing|error:|exit code",
+                  re.IGNORECASE,
+              )
+              selected = [line for line in lines if qemu_relevant.search(line)]
+              if selected:
+                  print("--- QEMU boot, framebuffer and result ---")
+                  print("\n".join(selected[-60:]))
+
+          screenshot = qemu_dir / "VEYRA-QEMU-GUI.ppm"
+          if screenshot.is_file():
+              print(f"Failure framebuffer file exists: {screenshot.name} ({screenshot.stat().st_size} bytes)")
+          for name in ("VEYRA-QEMU-host-metrics.txt", "VEYRA-QEMU-host-system-metrics.txt"):
+              path = qemu_dir / name
+              if path.is_file():
+                  print(f"--- {name} ---")
+                  print(path.read_text(errors="replace").strip())
+
+          if not serial.is_file() and not qemu_log.is_file():
+              for name in ("iso-verification.log", "live-build.log"):
+                  path = runner_temp / name
+                  if path.is_file():
+                      lines = path.read_text(errors="replace").splitlines()
+                      print(f"--- {name}: last 50 lines ---")
+                      print("\n".join(lines[-50:]))
+          PY
+          {
+            echo '### Build/QEMU failure diagnostics'
+            echo 'Host and guest measurements are explicitly labeled in their respective logs.'
+            cat "$RUNNER_TEMP/failure-summary.txt"
+          } >> "$GITHUB_STEP_SUMMARY"
+          python3 - "$RUNNER_TEMP/failure-summary.txt" <<'PY' > "$RUNNER_TEMP/failure-summary-chunks.txt"
+          from pathlib import Path
+          import sys
+
+          text = Path(sys.argv[1]).read_text(errors="replace").replace("\r", " ").replace("\n", " | ")
+          width = 3000
+          chunks = [text[i:i + width] for i in range(0, len(text), width)]
+          for index, chunk in enumerate(chunks, 1):
+              print(f"{index}/{len(chunks)}\t{chunk}")
+          PY
+          if test ! -s "$RUNNER_TEMP/failure-summary-chunks.txt"; then
+            echo '::error title=Build and graphical-session evidence::No diagnostic files were produced.'
+          else
+            while IFS=$'\t' read -r part diagnostic; do
+              diagnostic=${diagnostic//%/%25}
+              diagnostic=${diagnostic//$'\r'/%0D}
+              diagnostic=${diagnostic//$'\n'/%0A}
+              echo "::error title=Build and graphical-session evidence $part::$diagnostic"
+            done < "$RUNNER_TEMP/failure-summary-chunks.txt"
+          fi
+        shell: bash
+
+      - name: Upload verified ISO and QEMU diagnostics
+        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: veyra-live-amd64
@@ -110,5 +295,21 @@ jobs:
             target/live-build/*.iso
             target/live-build/SHA256SUMS
             target/live-build/BUILD-INFO.txt
+            target/live-build/qemu-session/*
+            ${{ runner.temp }}/iso-verification.log
+            ${{ runner.temp }}/qemu-session.log
           if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload failure diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: veyra-live-iso-failure
+          path: |
+            target/live-build/qemu-session/*
+            ${{ runner.temp }}/live-build.log
+            ${{ runner.temp }}/iso-verification.log
+            ${{ runner.temp }}/qemu-session.log
+          if-no-files-found: ignore
           retention-days: 7

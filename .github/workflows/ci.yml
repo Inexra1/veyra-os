@@ -1,32 +1,59 @@
 name: Rust CI
 
 on:
+  # Run on development branches after the ISO/QEMU acceptance gate passes.
   push:
-    branches: [main]
-  pull_request:
-    branches: [main]
+    branches:
+      - main
+      - "arena/**"
   workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
+  dependency-audit:
+    name: Rust dependency security audit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Install stable Rust
+        run: rustup toolchain install stable --profile minimal
+      - name: Resolve workspace dependencies
+        run: cargo generate-lockfile
+      - name: Install cargo-audit
+        run: cargo install cargo-audit --locked
+      - name: Audit Rust dependencies against RustSec advisories
+        run: cargo audit
+
   check:
     name: Format, lint, test and build
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Check shell scripts and package manifests
+      - name: Check shell scripts, package manifests and desktop config
         run: |
-          for script in scripts/*.sh; do sh -n "$script"; done
+          for script in scripts/*.sh; do
+            case "$script" in
+              scripts/test-third-party-apps.sh|scripts/test-third-party-apps-in-container.sh|scripts/run-with-github-diagnostics.sh) bash -n "$script" ;;
+              *) sh -n "$script" ;;
+            esac
+          done
+          python3 scripts/check-third-party-app-manifest.py packaging/third-party-apps.json
+          python3 -m py_compile scripts/check-third-party-app-manifest.py scripts/extract-third-party-app-file.py scripts/test-extract-third-party-app-file.py scripts/test-veyra-monitor-qemu.py
+          python3 scripts/test-extract-third-party-app-file.py
           sh scripts/check-package-manifests.sh
           sh scripts/check-live-build-config.sh
           sh scripts/check-labwc-config.sh
           sh scripts/check-greetd-config.sh
           sh scripts/check-shell-apps.sh
           sh -n scripts/veyra-session
+          sh -n scripts/veyra-qemu-graphical-test
           sh -n packaging/build-deb.sh
           sh scripts/test-veyra-session.sh
           sh scripts/test-image-manifest.sh
@@ -48,6 +75,7 @@ jobs:
             crates/veyra-launcher-core/tests/app_catalog_c_test.c \
             -o /tmp/veyra-app-catalog-test $(pkg-config --libs gio-2.0)
           /tmp/veyra-app-catalog-test
+          cc -std=c11 -Wall -Wextra -Werror -Wpedantic $(pkg-config --cflags gio-2.0) crates/veyra-launcher-core/c/app_catalog.c crates/veyra-launcher-core/tests/app_catalog_integration_test.c -o /tmp/veyra-app-catalog-integration $(pkg-config --libs gio-2.0)
 
       - name: Install stable Rust
         run: |
@@ -55,21 +83,43 @@ jobs:
           rustup default stable
 
       - name: Check formatting
-        run: cargo fmt --all -- --check
+        run: bash scripts/run-with-github-diagnostics.sh format cargo fmt --all -- --check
 
       - name: Run Clippy
-        run: cargo clippy --workspace --all-targets -- -D warnings
+        run: bash scripts/run-with-github-diagnostics.sh clippy cargo clippy --workspace --all-targets -- -D warnings
 
       - name: Run tests
-        run: cargo test --workspace
+        run: bash scripts/run-with-github-diagnostics.sh tests cargo test --workspace
 
       - name: Build workspace
-        run: cargo build --workspace
+        run: bash scripts/run-with-github-diagnostics.sh workspace cargo build --workspace
 
       - name: Build Debian package
         run: |
-          sh packaging/build-deb.sh
+          set -euo pipefail
+          bash scripts/run-with-github-diagnostics.sh package sh packaging/build-deb.sh
           package=$(find target -maxdepth 1 -name 'veyra-desktop_*.deb' -print -quit)
           test -n "$package"
           dpkg-deb --info "$package"
           dpkg-deb --contents "$package"
+        shell: bash
+
+  optional-apps:
+    name: Verify optional official application packages
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Download, install and smoke-test pinned vendor packages
+        run: bash scripts/run-with-github-diagnostics.sh optional-apps bash scripts/test-third-party-apps.sh
+
+      - name: Upload package, license and resource diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: veyra-third-party-app-integration
+          path: target/third-party-apps/integration-report/*
+          if-no-files-found: ignore
+          retention-days: 14

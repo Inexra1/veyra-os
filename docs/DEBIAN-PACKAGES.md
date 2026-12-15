@@ -51,4 +51,4 @@ Keep hardware-dependent or legacy-application components out of the smallest bas
 
 ## Package policy
 
-A small package count is not more important than basic security, usability and hardware support. Prefer Debian stable packages and security updates. Do not bundle proprietary browsers, Java runtimes, Wine or Bottles into the minimal base image; make those user-selectable additions with clear licensing and compatibility notes.
+A small package count is not more important than basic security, usability and hardware support. Prefer Debian 13 (Trixie) packages and Trixie security updates. Do not bundle proprietary browsers, Java runtimes, Wine or Bottles into the minimal base image; make those user-selectable additions with clear licensing and compatibility notes.
